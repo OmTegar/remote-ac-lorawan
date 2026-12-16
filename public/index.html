@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f1">
+  <title>Ruang | Remote Operations</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="login-view" class="login-layout">
+    <section class="login-story">
+      <div class="brand-lockup"><span class="brand-mark">R</span><span>RUANG<span class="brand-dot">.</span></span></div>
+      <div class="story-copy">
+        <p class="eyebrow">FACILITY CONTROL / 01</p>
+        <h1>Semua ruang.<br><em>Satu kendali.</em></h1>
+        <p class="story-subtitle">Pantau iklim dan perangkat presentasi dalam satu konsol operasional.</p>
+      </div>
+      <div class="story-foot"><span>REMOTE OPERATIONS CONSOLE</span><span>v1.0</span></div>
+      <div class="story-lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </section>
+    <section class="login-panel">
+      <div class="login-panel-inner">
+        <p class="eyebrow">SELAMAT DATANG KEMBALI</p>
+        <h2>Masuk ke konsol</h2>
+        <p class="muted">Gunakan akun operasional Anda untuk melanjutkan.</p>
+        <form id="login-form" class="form-stack">
+          <label>Email atau username<input name="identifier" autocomplete="username" placeholder="admin@remote.local" required></label>
+          <label>Kata sandi<input name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required></label>
+          <p id="login-error" class="form-error" role="alert"></p>
+          <button class="button button-primary button-wide" type="submit">Masuk <span aria-hidden="true">↗</span></button>
+        </form>
+        <div class="login-security"><span class="secure-dot"></span> Sesi terenkripsi · Akses berbasis peran</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-view" class="app-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand-lockup" href="#dashboard"><span class="brand-mark">R</span><span>RUANG<span class="brand-dot">.</span></span></a>
+      <div class="workspace-label">WORKSPACE <span>01</span></div>
+      <nav class="side-nav" aria-label="Navigasi utama">
+        <a class="nav-link is-current" href="#dashboard"><span class="nav-icon">▦</span> Ikhtisar <span class="nav-arrow">↗</span></a>
+        <a class="nav-link" href="#rooms-heading"><span class="nav-icon">⌂</span> Semua ruangan</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection-box"><span class="connection-light"></span><div><strong id="connection-label">Memeriksa koneksi</strong><small>NEON POSTGRESQL</small></div></div>
+        <div class="user-chip"><span id="user-initial" class="avatar">R</span><div class="user-info"><strong id="user-name">Operator</strong><small id="user-role">USER</small></div><button id="logout-button" class="icon-button" type="button" title="Keluar" aria-label="Keluar">↗</button></div>
+      </div>
+    </aside>
+
+    <main id="dashboard" class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">REMOTE OPERATIONS <span class="slash">/</span> OVERVIEW</p><h1>Ikhtisar ruangan</h1></div>
+        <div class="topbar-actions"><div class="live-clock"><span class="live-pulse"></span><span id="updated-label">Memuat data</span></div><div class="admin-actions"><button id="manage-types-button" class="button button-soft" type="button" hidden>＋ Tipe perangkat</button><button id="add-room-button" class="button button-dark" type="button" hidden><span>＋</span> Ruangan baru</button></div></div>
+      </header>
+
+      <section class="summary-strip" aria-label="Ringkasan fasilitas">
+        <article class="summary-item"><span class="summary-label">TOTAL RUANGAN</span><strong id="metric-rooms">—</strong><span class="summary-note">terdaftar dalam sistem</span><span class="summary-glyph">⌂</span></article>
+        <article class="summary-item"><span class="summary-label">SUHU RATA-RATA</span><strong><span id="metric-temp">—</span><small>°C</small></strong><span class="summary-note">pembacaan sensor terakhir</span><span class="summary-glyph glyph-orange">◌</span></article>
+        <article class="summary-item"><span class="summary-label">PROYEKTOR AKTIF</span><strong id="metric-projectors">—</strong><span class="summary-note">sedang digunakan</span><span class="summary-glyph glyph-green">◉</span></article>
+        <article class="summary-item"><span class="summary-label">PERANGKAT TERHUBUNG</span><strong id="metric-devices">—</strong><span class="summary-note">remote tersimpan</span><span class="summary-glyph glyph-coral">⌁</span></article>
+      </section>
+
+      <section class="monitor-section">
+        <div class="section-heading"><div><p class="eyebrow">LIVE MONITORING</p><h2 id="rooms-heading">Lingkungan per ruangan</h2></div><div class="section-tools"><label class="search-box"><span>⌕</span><input id="room-search" type="search" placeholder="Cari ruangan…" aria-label="Cari ruangan"></label><span id="room-count" class="count-label">0 RUANGAN</span></div></div>
+        <div class="chart-legend"><span><i class="legend-dot room-dot"></i>Suhu ruangan</span><span><i class="legend-dot ac-dot"></i>Setpoint AC</span><span class="chart-unit">SKALA 16–32°C</span></div>
+        <div id="room-list" class="room-list" aria-live="polite"></div>
+        <div id="empty-state" class="empty-state" hidden><span>⌂</span><strong>Belum ada ruangan yang cocok</strong><p>Ubah kata pencarian atau periksa kembali data ruangan.</p></div>
+      </section>
+      <footer class="page-footer"><span>RUANG / FACILITY CONSOLE</span><span>DATA TERSIMPAN DI POSTGRESQL</span></footer>
+    </main>
+  </div>
+
+  <div id="room-dialog" class="dialog-backdrop" hidden>
+    <section class="room-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <button class="close-button" data-close-dialog type="button" aria-label="Tutup detail">×</button>
+      <div id="room-detail-content"></div>
+    </section>
+  </div>
+  <dialog id="admin-dialog" class="admin-dialog">
+    <form method="dialog"><button class="close-button" aria-label="Tutup">×</button></form>
+    <div id="admin-dialog-content"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
