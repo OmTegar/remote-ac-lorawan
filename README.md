@@ -65,6 +65,6 @@ Kontrol saat ini menyimpan state perangkat dan log perintah ke database; ia belu
 - Jika tiga URL yang tersedia adalah URL lokal, development, dan production, gunakan masing-masing hanya pada environment tersebut. Jangan mencampur database production dengan Preview.
 - Jangan jalankan deployment manual/CLI ke production tanpa persetujuan eksplisit. Tes di `development` saja bukan persetujuan rilis.
 - Sebelum menghubungkan Vercel, atur Environment Variables `DATABASE_URL` dan `SESSION_SECRET` untuk Production. `SESSION_SECRET` harus rahasia dan minimal 32 karakter. Jangan commit `.env`.
-- Vercel memakai `api/[...path].js` sebagai adapter Express dan menyajikan `public/` sebagai frontend statis. Migrasi database tetap langkah terpisah: tinjau perubahan lalu jalankan `npm run migrate` secara sengaja sebelum kode yang memerlukannya dipromosikan.
+- Vercel mendeteksi aplikasi Express sebagai satu function dari `src/app.js`; file statis tetap disajikan dari `public/`. Migrasi database tetap langkah terpisah: tinjau perubahan lalu jalankan `npm run migrate` secara sengaja sebelum kode yang memerlukannya dipromosikan.
 
 Catatan operasional AI yang lebih ketat ada di [AGENTS.md](AGENTS.md).

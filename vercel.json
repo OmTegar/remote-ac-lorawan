@@ -1,9 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "node scripts/vercel-ignore.js",
-  "functions": {
-    "api/[...path].js": {
-      "maxDuration": 30
-    }
-  }
+  "ignoreCommand": "node scripts/vercel-ignore.js"
 }
