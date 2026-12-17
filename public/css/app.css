@@ -217,9 +217,14 @@ a { color: inherit; }
 .add-remote-form input, .add-remote-form select { min-width: 0; min-height: 38px; border: 1px solid #dce5de; border-radius: 7px; padding: 0 9px; background: #fff; color: var(--ink); font-size: 11px; }
 .activity-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 17px; }
 .history-list { display: grid; gap: 0; }
-.history-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-top: 1px solid #eef1ee; padding: 11px 0; font-size: 11px; line-height: 1.5; }
+.history-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; border-top: 1px solid #eef1ee; padding: 11px 0; font-size: 11px; line-height: 1.5; }
 .history-item:first-child { border-top: 0; }
-.history-item strong { font-size: 11px; }
+.history-copy { min-width: 0; }
+.history-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.history-item .history-device { font-size: 11px; }
+.history-kind { border-radius: 999px; padding: 2px 7px; background: #f0f5f0; color: #647367; font-size: 9px; font-weight: 700; }
+.history-description { margin: 4px 0 2px; color: var(--ink); font-size: 11px; overflow-wrap: anywhere; }
+.history-meta { color: #829087; font-size: 10px; }
 .history-item time { flex: 0 0 auto; color: #829087; font-size: 10px; }
 .telemetry-list { display: grid; gap: 0; }
 .telemetry-item { display: flex; justify-content: space-between; border-top: 1px solid #eef1ee; padding: 10px 0; font-size: 11px; }
@@ -325,6 +330,8 @@ a { color: inherit; }
   .page-header h1 { font-size: 24px; }
   .header-actions { justify-content: flex-end; }
   .page-footer { font-size: 9px; }
+  .history-item { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .history-item time { grid-row: 2; }
   .room-card { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
   .room-card-data { grid-column: 1; display: flex; align-items: baseline; gap: 8px; }
   .room-card-data span, .room-card-data strong { display: inline; }

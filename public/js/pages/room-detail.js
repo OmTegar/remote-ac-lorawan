@@ -150,20 +150,34 @@ function appendActivity(activity) {
   const item = document.createElement('div');
   item.className = 'history-item';
   item.dataset.logId = activity.id;
-  const description = document.createElement('span');
-  const action = document.createElement('strong');
-  action.textContent = String(activity.action || '').replaceAll('_', ' ');
-  description.append(action, document.createElement('br'));
-  description.append(
-    document.createTextNode(`${activity.remote_label || 'Remote'} · ${activity.user_name || 'Pengguna'}`)
-  );
+  const copy = document.createElement('div');
+  copy.className = 'history-copy';
+  const heading = document.createElement('div');
+  heading.className = 'history-heading';
+  const device = document.createElement('strong');
+  device.className = 'history-device';
+  device.textContent = activity.payload?.device_name || activity.remote_label || 'Remote';
+  const kind = document.createElement('span');
+  kind.className = 'history-kind';
+  const category = activity.remote_category || activity.payload?.device_category;
+  kind.textContent = category === 'PROJECTOR'
+    ? 'Proyektor'
+    : category === 'AC' ? 'AC' : 'Kontrol';
+  heading.append(device, kind);
+  const description = document.createElement('p');
+  description.className = 'history-description';
+  description.textContent = activity.description || 'Aktivitas kontrol tersimpan';
+  const user = document.createElement('span');
+  user.className = 'history-meta';
+  user.textContent = activity.user_name || 'Pengguna';
+  copy.append(heading, description, user);
   const time = document.createElement('time');
   time.dateTime = activity.created_at;
   const createdAt = new Date(activity.created_at);
   time.textContent = Number.isNaN(createdAt.getTime())
     ? 'Baru saja'
     : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(createdAt);
-  item.append(description, time);
+  item.append(copy, time);
   list.prepend(item);
   while (list.children.length > 12) list.lastElementChild.remove();
   const total = detailRoot.querySelector('[data-activity-total]');
@@ -228,7 +242,9 @@ function saveControl(panel, source, action, intent) {
       });
       applyRemote(panel, result.remote, action);
       appendActivity(result.activity);
-      showToast(`${actionMessage(action)} berhasil disimpan di aplikasi.`);
+      showToast(result.activity
+        ? `${actionMessage(action)} berhasil disimpan di aplikasi.`
+        : 'Nilai ini sudah tersimpan. Tidak ada perubahan baru.');
     } catch (error) {
       applyRemote(panel, before, action);
       showToast(`${actionMessage(action)} tidak berhasil disimpan: ${error.message}`, true);

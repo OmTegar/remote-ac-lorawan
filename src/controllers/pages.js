@@ -2,6 +2,7 @@ const roomService = require('../services/rooms');
 const deviceTypeService = require('../services/deviceTypes');
 const userService = require('../services/users');
 const { createToken } = require('../middlewares/csrf');
+const { describeActivity } = require('../utils/activity');
 
 function isAuthenticated(req) {
   return Boolean(req.isAuthenticated?.());
@@ -96,7 +97,8 @@ async function roomDetail(req, res) {
     user: req.user,
     room,
     deviceTypes,
-    formatDate
+    formatDate,
+    describeActivity
   });
 }
 

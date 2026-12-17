@@ -20,7 +20,7 @@ async function getRoom(id) {
       FROM remotes rm JOIN device_types dt ON dt.id = rm.device_type_id
       WHERE rm.room_id = $1 ORDER BY rm.remote_category, rm.is_active DESC, rm.id`, [id]),
     timedPoolQuery(pool, 'room.detail.telemetry', 'SELECT * FROM telemetry_logs WHERE room_id = $1 ORDER BY recorded_at DESC LIMIT 12', [id]),
-    timedPoolQuery(pool, 'room.detail.activity', `SELECT cl.*, u.name AS user_name, rm.label AS remote_label
+    timedPoolQuery(pool, 'room.detail.activity', `SELECT cl.*, u.name AS user_name, rm.label AS remote_label, rm.remote_category
       FROM control_logs cl LEFT JOIN users u ON u.id = cl.user_id LEFT JOIN remotes rm ON rm.id = cl.remote_id
       WHERE cl.room_id = $1 ORDER BY cl.created_at DESC LIMIT 12`, [id])
   ]);
