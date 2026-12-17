@@ -11,7 +11,7 @@
     "migrate:down": "node src/db/migrate.js down",
     "seed": "node src/db/seed.js",
     "test": "node --test",
-    "check": "node --check src/server.js && node --check src/app.js && node --check src/db/seed.js"
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/db/seed.js && node --check src/controllers/pages.js && node --check src/controllers/auth.js && node --check src/controllers/users.js && node --check src/routes/pages.js && node --check src/routes/auth.js && node --check src/routes/users.js && node --check src/services/users.js && node --check src/middlewares/csrf.js && node --check src/validators/schemas.js && node --check public/js/shared.js && node --check public/js/pages/login.js && node --check public/js/pages/dashboard.js && node --check public/js/pages/rooms.js && node --check public/js/pages/room-detail.js && node --check public/js/pages/admin.js && node --check public/js/pages/profile.js && node --check public/js/pages/users.js"
   },
   "engines": {
     "node": ">=20"
@@ -20,9 +20,10 @@
     "bcryptjs": "^2.4.3",
     "connect-pg-simple": "^10.0.0",
     "dotenv": "^16.4.7",
+    "ejs": "^7.0.2",
     "express": "^4.21.2",
-    "express-session": "^1.18.1",
     "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
     "helmet": "^8.0.0",
     "morgan": "^1.10.0",
     "passport": "^0.7.0",

@@ -1,0 +1,61 @@
+<%- include('../partials/page-header', {
+  title: 'Dashboard',
+  page,
+  subtitle: 'Ringkasan kondisi fasilitas berdasarkan data yang tersimpan.',
+  headerActions: `<span class="status-label" data-db-status>Memeriksa koneksi aplikasi</span>${user.usertype === 'admin' ? '<a class="button button-primary" href="/rooms/new">Tambah ruangan</a>' : ''}`
+}) %>
+
+<section class="metric-grid" aria-label="Ringkasan ruangan">
+  <article class="panel metric-card">
+    <span class="metric-label">Ruangan terdaftar</span>
+    <strong class="metric-value" data-metric="rooms"><%= summary.roomCount %></strong>
+    <span class="metric-note">Data dari daftar ruangan</span>
+  </article>
+  <article class="panel metric-card">
+    <span class="metric-label">Rata-rata suhu ruang</span>
+    <strong class="metric-value" data-metric="temperature"><%= summary.averageTemperature || '—' %><% if (summary.averageTemperature) { %><small>°C</small><% } %></strong>
+    <span class="metric-note" data-metric-note="measured"><%= summary.measuredRooms %> ruangan dengan pembacaan suhu</span>
+  </article>
+  <article class="panel metric-card">
+    <span class="metric-label">Status proyektor tersimpan</span>
+    <strong class="metric-value" data-metric="projectors"><%= summary.activeProjectors %></strong>
+    <span class="metric-note">Berstatus menyala atau warming up di aplikasi</span>
+  </article>
+  <article class="panel metric-card">
+    <span class="metric-label">Remote terdaftar</span>
+    <strong class="metric-value" data-metric="remotes"><%= summary.remoteCount %></strong>
+    <span class="metric-note">Jumlah remote tersimpan, bukan status online</span>
+  </article>
+</section>
+
+<section class="dashboard-section" aria-labelledby="latest-rooms-title">
+  <div class="section-heading-row">
+    <div><h2 id="latest-rooms-title">Ruangan</h2><p>Pilih ruangan untuk melihat telemetri dan kontrol perangkat.</p></div>
+    <a class="button button-secondary" href="/rooms">Semua ruangan <span aria-hidden="true">→</span></a>
+  </div>
+  <% if (rooms.length) { %>
+    <div class="room-list" data-dashboard-rooms>
+      <% rooms.slice(0, 5).forEach((room) => { %>
+        <article class="panel room-card" data-dashboard-room="<%= room.id %>">
+          <div class="room-card-name">
+            <a href="/rooms/<%= room.id %>"><%= room.name %></a>
+            <small><%= room.code %> · <%= room.floor_or_location || 'Lokasi belum diatur' %></small>
+          </div>
+          <div class="room-card-data"><span>Suhu ruangan</span><strong><%= room.room_temp ?? '—' %><% if (room.room_temp !== null) { %> °C<% } %></strong></div>
+          <div class="room-card-data"><span>Setpoint AC</span><strong><%= room.ac_temp ?? '—' %><% if (room.ac_temp !== null) { %> °C<% } %></strong></div>
+          <div class="room-card-data"><span>Telemetri terakhir</span><strong><%= room.last_telemetry_at ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(room.last_telemetry_at)) : 'Belum ada data' %></strong></div>
+          <a class="button button-secondary" href="/rooms/<%= room.id %>" aria-label="Buka <%= room.name %>">Buka</a>
+        </article>
+      <% }); %>
+    </div>
+    <div class="panel empty-state" data-dashboard-empty hidden><h3>Belum ada ruangan</h3><p>Ruangan akan muncul setelah terdaftar di sistem.</p><% if (user.usertype === 'admin') { %><a class="button button-primary" href="/rooms/new">Tambah ruangan</a><% } %></div>
+  <% } else { %>
+    <div class="room-list" data-dashboard-rooms></div>
+    <div class="panel empty-state" data-dashboard-empty>
+      <h3>Belum ada ruangan</h3><p>Ruangan akan muncul setelah terdaftar di sistem.</p>
+      <% if (user.usertype === 'admin') { %><a class="button button-primary" href="/rooms/new">Tambah ruangan</a><% } %>
+    </div>
+  <% } %>
+</section>
+
+<footer class="page-footer"><span>RUANG / KONSOL OPERASIONAL</span><span>Status yang ditampilkan berasal dari data aplikasi.</span></footer>

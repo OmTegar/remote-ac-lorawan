@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f5">
+  <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' && csrfToken ? csrfToken : '' %>">
+  <title><%= title %> · RUANG</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/shared.js" defer></script>
+  <% if (typeof pageScript !== 'undefined' && pageScript) { %><script src="<%= pageScript %>" defer></script><% } %>
+</head>
+<body class="<%= page === 'login' ? 'login-page' : 'workspace-page' %>">
+  <%- body %>
+</body>
+</html>

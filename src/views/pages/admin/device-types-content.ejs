@@ -1,0 +1,26 @@
+<%- include('../../partials/page-header', {
+  title: 'Tipe perangkat',
+  page,
+  breadcrumbCurrent: 'Tipe perangkat',
+  subtitle: 'Kelola katalog tipe AC dan proyektor yang dapat dipilih saat menambahkan remote.'
+}) %>
+<section class="panel">
+  <form class="device-type-form" data-create-device-type>
+    <div class="form-field"><label for="type-category">Kategori</label><select id="type-category" name="category" required><option value="AC">AC</option><option value="PROJECTOR">Proyektor</option></select></div>
+    <div class="form-field"><label for="type-name">Jenis perangkat</label><input id="type-name" name="type_name" maxlength="100" placeholder="Contoh: Split Wall" required></div>
+    <div class="form-field"><label for="type-brand-model">Merek atau model</label><input id="type-brand-model" name="brand_model" maxlength="120" placeholder="Opsional"></div>
+    <button class="button button-primary" type="submit">Tambah tipe</button>
+    <p class="form-error" data-form-error role="alert"></p>
+  </form>
+  <% if (deviceTypes.length) { %>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Kategori</th><th>Jenis perangkat</th><th>Merek / model</th></tr></thead>
+        <tbody><% deviceTypes.forEach((deviceType) => { %>
+          <tr><td><span class="status-label"><%= deviceType.category === 'PROJECTOR' ? 'Proyektor' : 'AC' %></span></td><td><strong><%= deviceType.type_name %></strong></td><td><%= deviceType.brand_model || '—' %></td></tr>
+        <% }); %></tbody>
+      </table>
+    </div>
+  <% } else { %><div class="empty-state"><h3>Katalog masih kosong</h3><p>Tambahkan tipe perangkat agar tersedia saat mendaftarkan remote.</p></div><% } %>
+</section>
+<footer class="page-footer"><span>RUANG / ADMINISTRASI</span><span>Penambahan tipe memakai API existing.</span></footer>

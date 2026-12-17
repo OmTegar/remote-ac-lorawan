@@ -1,0 +1,46 @@
+<%- include('../partials/page-header', {
+  title: 'Profil saya',
+  page,
+  breadcrumbCurrent: 'Profil saya',
+  subtitle: 'Kelola informasi akun dan keamanan password.'
+}) %>
+<div class="profile-layout">
+  <section class="panel profile-info-panel" aria-labelledby="account-summary-title">
+    <div class="profile-avatar-large" aria-hidden="true"><%= account.name.trim().charAt(0).toUpperCase() %></div>
+    <h2 id="account-summary-title"><%= account.name %></h2>
+    <p><%= account.usertype === 'admin' ? 'Administrator' : 'Pengguna' %></p>
+    <dl class="profile-details">
+      <div><dt>Email</dt><dd><%= account.email %></dd></div>
+      <div><dt>Username</dt><dd><%= account.username %></dd></div>
+      <div><dt>Role</dt><dd><%= account.usertype === 'admin' ? 'Administrator' : 'Pengguna' %></dd></div>
+      <div><dt>Akun dibuat</dt><dd><%= formatDate(account.created_at) %></dd></div>
+      <div><dt>Status</dt><dd><%= account.is_active ? 'Aktif' : 'Nonaktif' %></dd></div>
+    </dl>
+  </section>
+
+  <div class="profile-forms">
+    <section class="panel profile-form-panel">
+      <h2>Informasi profil</h2>
+      <p>Perubahan hanya berlaku untuk akun Anda. Role akun dikelola administrator.</p>
+      <form class="form-stack" data-profile-form>
+        <div class="form-field"><label for="profile-name">Nama lengkap</label><input class="field-input" id="profile-name" name="name" maxlength="120" value="<%= account.name %>" required></div>
+        <div class="form-field"><label for="profile-email">Alamat email</label><input class="field-input" id="profile-email" name="email" type="email" maxlength="160" value="<%= account.email %>" required></div>
+        <div class="form-field"><label for="profile-username">Username</label><input class="field-input" id="profile-username" name="username" minlength="3" maxlength="60" pattern="[A-Za-z0-9._-]+" value="<%= account.username %>" required></div>
+        <p class="form-error" data-profile-error role="alert"></p>
+        <div class="form-actions"><button class="button button-primary" type="submit">Simpan profil</button></div>
+      </form>
+    </section>
+
+    <section class="panel profile-form-panel password-panel" id="change-password">
+      <h2>Ganti password</h2>
+      <p>Masukkan password saat ini untuk memverifikasi identitas. Sesi lain akan dikeluarkan setelah perubahan berhasil.</p>
+      <form class="form-stack" data-password-form>
+        <div class="form-field"><label for="current-password">Password saat ini</label><input class="field-input" id="current-password" name="current_password" type="password" autocomplete="current-password" maxlength="200" required></div>
+        <div class="form-field"><label for="new-password">Password baru</label><input class="field-input" id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="4" maxlength="200" required><small class="field-help">Minimal 4 karakter. Kombinasi karakter bebas.</small></div>
+        <div class="form-field"><label for="confirm-password">Konfirmasi password baru</label><input class="field-input" id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="4" maxlength="200" required></div>
+        <p class="form-error" data-password-error role="alert"></p>
+        <div class="form-actions"><button class="button button-primary" type="submit">Perbarui password</button></div>
+      </form>
+    </section>
+  </div>
+</div>
