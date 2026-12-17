@@ -9,8 +9,24 @@ async function add(req, res) {
 }
 
 async function activate(req, res) {
-  const remote = await service.activateRemote(Number(req.params.roomId), Number(req.params.remoteId));
-  res.json({ remote });
+  const { category } = req.validated.body;
+  const result = await service.activateRemote(
+    Number(req.params.roomId),
+    Number(req.params.remoteId),
+    category
+  );
+  res.json(result);
+}
+
+async function replace(req, res) {
+  const { category, device_type_id: deviceTypeId } = req.validated.body;
+  const result = await service.replaceRoomRemote(
+    Number(req.params.roomId),
+    deviceTypeId,
+    category,
+    req.user.id
+  );
+  res.json(result);
 }
 
 async function control(req, res) {
@@ -39,4 +55,4 @@ async function control(req, res) {
   });
 }
 
-module.exports = { add, activate, control };
+module.exports = { add, activate, replace, control };

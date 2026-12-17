@@ -20,8 +20,15 @@ const remoteCreate = z.object({
   device_type_id: z.coerce.number().int().positive(),
   label: z.string().trim().min(1).max(120)
 });
+const remoteActivate = z.object({
+  category: z.enum(['AC', 'PROJECTOR'])
+}).strict();
+const remoteReplace = z.object({
+  category: z.enum(['AC', 'PROJECTOR']),
+  device_type_id: z.coerce.number().int().positive()
+}).strict();
 const control = z.object({
-  action: z.enum(['POWER', 'SET_TEMP', 'SET_MODE', 'SET_FAN', 'SET_SWING', 'SET_ECO', 'SET_TIMER', 'SET_INPUT', 'SET_VOLUME', 'MUTE', 'BLANK', 'FREEZE', 'SET_ASPECT', 'ADJUST_KEYSTONE', 'ADJUST_FOCUS']),
+  action: z.enum(['POWER', 'SET_TEMP', 'SET_MODE', 'SET_FAN', 'SET_SWING', 'SET_ECO', 'SET_TIMER']),
   value: z.unknown().optional()
 });
 const userIdParam = z.object({ userId: z.coerce.number().int().positive() });
@@ -97,6 +104,8 @@ module.exports = {
   roomCreate,
   deviceTypeCreate,
   remoteCreate,
+  remoteActivate,
+  remoteReplace,
   control,
   profileUpdate,
   passwordChange,

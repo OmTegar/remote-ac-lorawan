@@ -29,7 +29,7 @@ function enqueuePanelOperation(panel, source, operation, action = null) {
   const previous = controlQueues.get(panel) || Promise.resolve();
   const current = previous.catch(() => {}).then(operation).finally(() => {
     setPanelBusy(panel, source, false);
-    if (action) updateControlValues(panel, getRemoteState(panel), action);
+    updateControlValues(panel, getRemoteState(panel), action);
   });
   controlQueues.set(panel, current);
   const clearQueue = () => {
@@ -42,7 +42,8 @@ function enqueuePanelOperation(panel, source, operation, action = null) {
 function updateControlValues(panel, state, action = null) {
   const category = panel.dataset.devicePanel;
   const power = panel.querySelector('[data-control][data-action="POWER"]');
-  if ((!action || action === 'POWER') && power) {
+  const isActive = panel.dataset.remoteActive === 'true';
+  if (category === 'AC' && (!action || action === 'POWER') && power) {
     power.dataset.value = JSON.stringify(!state.power);
     power.classList.toggle('is-on', Boolean(state.power));
     power.textContent = state.power ? 'ON tersimpan · Matikan' : 'OFF tersimpan · Nyalakan';
@@ -54,8 +55,8 @@ function updateControlValues(panel, state, action = null) {
       const temperatureText = panel.querySelector('[data-current-temp]');
       if (temperatureText) temperatureText.textContent = String(temperature);
       const [down, up] = panel.querySelectorAll('[data-control][data-action="SET_TEMP"]');
-      if (down) down.disabled = temperature <= 16;
-      if (up) up.disabled = temperature >= 30;
+      if (down) down.disabled = !isActive || temperature <= 16;
+      if (up) up.disabled = !isActive || temperature >= 30;
       const summary = detailRoot.querySelector('[data-setpoint-summary]');
       if (summary) summary.textContent = `${temperature} °C`;
     }
@@ -70,35 +71,14 @@ function updateControlValues(panel, state, action = null) {
     if ((!action || action === 'SET_ECO') && eco) eco.checked = Boolean(state.eco);
     if ((!action || action === 'SET_TIMER') && timer) timer.value = state.timer ?? '';
   } else {
-    const input = panel.querySelector('[data-action="SET_INPUT"]');
-    const aspect = panel.querySelector('[data-action="SET_ASPECT"]');
-    const volume = panel.querySelector('[data-current-volume]');
-    const blank = panel.querySelector('[data-action="BLANK"]');
-    const mute = panel.querySelector('[data-action="MUTE"]');
-    const frozen = panel.querySelector('[data-action="FREEZE"]');
-    const keystone = panel.querySelector('[data-action="ADJUST_KEYSTONE"]');
-    const focus = panel.querySelector('[data-action="ADJUST_FOCUS"]');
-    if ((!action || action === 'SET_INPUT') && input) input.value = state.input;
-    if ((!action || action === 'SET_ASPECT') && aspect) aspect.value = state.aspect;
-    if ((!action || action === 'SET_VOLUME' || action === 'MUTE') && volume) {
-      volume.textContent = state.muted ? 'Mute' : String(state.volume);
+    const turnOn = panel.querySelector('[data-projector-power="ON"]');
+    const turnOff = panel.querySelector('[data-projector-power="OFF"]');
+    const status = panel.querySelector('[data-projector-state]');
+    if ((!action || action === 'POWER') && turnOn && turnOff) {
+      turnOn.disabled = !isActive || Boolean(state.power);
+      turnOff.disabled = !isActive || !state.power;
+      if (status) status.textContent = `Status tersimpan di aplikasi: ${state.power ? 'ON' : 'OFF'}`;
     }
-    if (!action || action === 'SET_VOLUME') {
-      const [volumeDown, volumeUp] = panel.querySelectorAll('[data-action="SET_VOLUME"]');
-      if (volumeDown) volumeDown.disabled = Number(state.volume) <= 0;
-      if (volumeUp) volumeUp.disabled = Number(state.volume) >= 100;
-    }
-    if ((!action || action === 'BLANK') && blank) {
-      blank.dataset.value = JSON.stringify(!state.blank);
-      blank.textContent = state.blank ? 'Pulihkan gambar' : 'Blank layar';
-    }
-    if ((!action || action === 'MUTE') && mute) {
-      mute.dataset.value = JSON.stringify(!state.muted);
-      mute.textContent = state.muted ? 'Nyalakan suara' : 'Matikan suara';
-    }
-    if ((!action || action === 'FREEZE') && frozen) frozen.checked = Boolean(state.frozen);
-    if ((!action || action === 'ADJUST_KEYSTONE') && keystone) keystone.value = state.keystone;
-    if ((!action || action === 'ADJUST_FOCUS') && focus) focus.value = state.focus;
     const summary = detailRoot.querySelector('[data-projector-summary]');
     if ((!action || action === 'POWER') && summary && panel.dataset.currentRemoteId) {
       summary.textContent = state.power ? 'ON' : 'OFF';
@@ -106,32 +86,60 @@ function updateControlValues(panel, state, action = null) {
   }
 }
 
+function setRemoteAvailability(panel, isActive) {
+  panel.querySelectorAll(
+    '[data-control], [data-control-select], [data-control-toggle], [data-control-input], [data-control-form] input, [data-control-form] button'
+  ).forEach((control) => {
+    control.disabled = !isActive;
+  });
+}
+
 function applyRemote(panel, remote, action = null) {
   const state = typeof remote.state === 'string' ? JSON.parse(remote.state) : remote.state;
-  panel.dataset.currentRemoteId = String(remote.id);
+  panel.dataset.currentRemoteId = remote.is_active ? String(remote.id) : '';
+  panel.dataset.currentDeviceTypeId = String(remote.device_type_id || '');
+  panel.dataset.remoteActive = String(Boolean(remote.is_active));
   panel.dataset.currentState = JSON.stringify(state);
-  const selector = panel.querySelector('[data-active-remote]');
+  if (remote.is_active) panel.querySelector('[data-remote-empty]')?.remove();
+  const selector = panel.querySelector('[data-replacement-type]');
   if (!action) {
-    if (selector) selector.value = String(remote.id);
+    if (selector) selector.value = String(remote.device_type_id || '');
     selector?.querySelectorAll('option').forEach((option) => {
-      option.textContent = `${option.dataset.label}${option.value === String(remote.id) ? ' · aktif' : ''}`;
+      if (option.dataset.label) {
+        option.textContent = `${option.dataset.label}${option.value === String(remote.device_type_id) ? ' · sedang digunakan' : ''}`;
+      }
     });
     const selectedOption = selector?.selectedOptions[0];
     const label = panel.querySelector('[data-remote-label]');
     const description = panel.querySelector('[data-remote-description]');
-    if (label) label.textContent = selectedOption?.dataset.label || remote.label;
-    if (description) description.textContent = selectedOption?.dataset.description || '';
+    if (label && (selectedOption?.dataset.label || remote.label)) {
+      label.textContent = selectedOption?.dataset.label || remote.label;
+    }
+    if (description && (selectedOption?.dataset.description || remote.type_name)) {
+      description.textContent = selectedOption?.dataset.description || [remote.type_name, remote.brand_model].filter(Boolean).join(' · ');
+    }
     const remoteStatus = panel.querySelector('[data-remote-status]');
-    if (remoteStatus) remoteStatus.textContent = remote.is_active ? 'Remote aktif' : 'Remote tersimpan';
+    if (remoteStatus) {
+      remoteStatus.textContent = remote.is_active
+        ? 'Remote aktif'
+        : remote.id ? 'Remote tersimpan' : 'Belum ada remote aktif';
+    }
+    panel.querySelectorAll('[data-remote-id]').forEach((control) => {
+      control.dataset.remoteId = remote.id ? String(remote.id) : '';
+    });
   }
+  setRemoteAvailability(panel, Boolean(remote.is_active));
   updateControlValues(panel, state, action);
 }
 
 function snapshotRemote(panel) {
   return {
     id: panel.dataset.currentRemoteId,
+    device_type_id: panel.dataset.currentDeviceTypeId,
+    label: panel.querySelector('[data-remote-label]')?.textContent || '',
+    type_name: panel.querySelector('[data-remote-description]')?.textContent || '',
     remote_category: panel.dataset.devicePanel,
-    is_active: true,
+    is_active: panel.dataset.remoteActive === 'true',
     state: getRemoteState(panel)
   };
 }
@@ -184,31 +192,6 @@ function appendActivity(activity) {
   if (total) total.textContent = `${list.children.length} terbaru`;
 }
 
-async function fetchRoomDocument(roomId) {
-  let response;
-  try {
-    response = await fetch(`/rooms/${encodeURIComponent(roomId)}`, {
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { Accept: 'text/html' }
-    });
-  } catch {
-    throw new Error('Koneksi bermasalah. Panel aktivitas belum dapat diperbarui.');
-  }
-  if (response.redirected && new URL(response.url).pathname === '/login') {
-    window.location.assign('/login?notice=session-expired');
-    throw new Error('Sesi berakhir. Silakan masuk kembali.');
-  }
-  if (!response.ok) throw new Error(`Data ruangan tidak dapat diperbarui (${response.status}).`);
-  const html = await response.text();
-  const nextDocument = new DOMParser().parseFromString(html, 'text/html');
-  if (nextDocument.querySelector('[data-login-form]')) {
-    window.location.assign('/login?notice=session-expired');
-    throw new Error('Sesi berakhir. Silakan masuk kembali.');
-  }
-  return nextDocument;
-}
-
 function actionMessage(action) {
   const messages = {
     POWER: 'Status daya',
@@ -217,21 +200,13 @@ function actionMessage(action) {
     SET_FAN: 'Kecepatan kipas',
     SET_SWING: 'Swing',
     SET_ECO: 'Mode hemat energi',
-    SET_TIMER: 'Timer',
-    SET_INPUT: 'Sumber input',
-    SET_ASPECT: 'Rasio gambar',
-    SET_VOLUME: 'Volume',
-    MUTE: 'Suara',
-    BLANK: 'Tampilan proyektor',
-    FREEZE: 'Freeze gambar',
-    ADJUST_KEYSTONE: 'Keystone',
-    ADJUST_FOCUS: 'Focus'
+    SET_TIMER: 'Timer'
   };
   return messages[action] || 'Perubahan';
 }
 
 function saveControl(panel, source, action, intent) {
-  if (!panel?.dataset.currentRemoteId) return Promise.resolve();
+  if (!panel?.dataset.currentRemoteId || panel.dataset.remoteActive !== 'true') return Promise.resolve();
   return enqueuePanelOperation(panel, source, async () => {
     const before = snapshotRemote(panel);
     const value = getIntentValue(action, intent, before.state);
@@ -243,7 +218,9 @@ function saveControl(panel, source, action, intent) {
       applyRemote(panel, result.remote, action);
       appendActivity(result.activity);
       showToast(result.activity
-        ? `${actionMessage(action)} berhasil disimpan di aplikasi.`
+        ? panel.dataset.devicePanel === 'PROJECTOR'
+          ? 'Perubahan status proyektor tersimpan di aplikasi; kondisi fisik belum dapat dikonfirmasi.'
+          : `${actionMessage(action)} berhasil disimpan di aplikasi.`
         : 'Nilai ini sudah tersimpan. Tidak ada perubahan baru.');
     } catch (error) {
       applyRemote(panel, before, action);
@@ -258,54 +235,37 @@ function getIntentValue(action, intent, state) {
   return Number(state[property]) + intent.delta;
 }
 
-function activateRemote(panel, selector) {
-  const selectedRemoteId = selector.value;
-  return enqueuePanelOperation(panel, selector, async () => {
+function replaceRemote(panel, form) {
+  const selector = form.querySelector('[data-replacement-type]');
+  const deviceTypeId = Number(selector?.value);
+  if (!Number.isInteger(deviceTypeId) || deviceTypeId < 1) {
+    showToast('Pilih tipe remote yang ingin digunakan.', true);
+    return Promise.resolve();
+  }
+  if (String(deviceTypeId) === panel.dataset.currentDeviceTypeId) {
+    showToast('Remote ini sudah sedang digunakan.');
+    return Promise.resolve();
+  }
+  return enqueuePanelOperation(panel, form.querySelector('[data-replacement-submit]'), async () => {
     const before = snapshotRemote(panel);
     try {
       const result = await requestApi(
-        `/api/rooms/${encodeURIComponent(panel.dataset.roomId)}/remotes/${encodeURIComponent(selectedRemoteId)}/activate`,
-        { method: 'PATCH' }
+        `/api/rooms/${encodeURIComponent(panel.dataset.roomId)}/remotes/replace`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ category: panel.dataset.devicePanel, device_type_id: deviceTypeId })
+        }
       );
       applyRemote(panel, result.remote);
-      showToast('Remote aktif berhasil diperbarui di aplikasi.');
+      showToast(result.created
+        ? 'Remote baru dari katalog berhasil dipilih untuk ruangan ini.'
+        : 'Remote yang dipilih berhasil diaktifkan kembali.');
     } catch (error) {
       applyRemote(panel, before);
+      selector.value = before.device_type_id || '';
       showToast(`Remote aktif tidak berubah: ${error.message}`, true);
     }
   });
-}
-
-async function reloadPanelAfterAdd(panel) {
-  const scrollY = window.scrollY;
-  const nextDocument = await fetchRoomDocument(panel.dataset.roomId);
-  const updatedPanel = nextDocument.querySelector(`[data-device-panel="${panel.dataset.devicePanel}"]`);
-  if (!updatedPanel) throw new Error('Panel remote terbaru tidak tersedia.');
-  panel.replaceWith(document.importNode(updatedPanel, true));
-  window.scrollTo({ top: scrollY, behavior: 'auto' });
-}
-
-async function addRemote(panel, form) {
-  if (panel.dataset.busy === 'true') return;
-  const submit = form.querySelector('button[type="submit"]');
-  setPanelBusy(panel, submit, true);
-  try {
-    await requestApi(`/api/rooms/${encodeURIComponent(form.dataset.roomId)}/remotes`, {
-      method: 'POST',
-      body: JSON.stringify(Object.fromEntries(new FormData(form)))
-    });
-    try {
-      await reloadPanelAfterAdd(panel);
-      showToast('Remote berhasil ditambahkan dan dipilih di aplikasi.');
-    } catch (refreshError) {
-      console.error('Remote added but panel refresh failed:', refreshError);
-      showToast('Remote berhasil ditambahkan, tetapi panel belum dapat diperbarui. Muat ulang halaman untuk melihatnya.', true);
-    }
-  } catch (error) {
-    showToast(`Remote tidak berhasil ditambahkan: ${error.message}`, true);
-  } finally {
-    setPanelBusy(panel, submit, false);
-  }
 }
 
 detailRoot?.addEventListener('click', (event) => {
@@ -327,10 +287,6 @@ detailRoot?.addEventListener('change', (event) => {
   const control = event.target;
   const panel = control.closest('[data-device-panel]');
   if (!panel || control.disabled) return;
-  if (control.matches('[data-active-remote]')) {
-    activateRemote(panel, control);
-    return;
-  }
   if (control.matches('[data-control-select]')) {
     saveControl(panel, control, control.dataset.action, { value: control.value });
     return;
@@ -349,6 +305,13 @@ detailRoot?.addEventListener('change', (event) => {
 });
 
 detailRoot?.addEventListener('submit', (event) => {
+  const replacementForm = event.target.closest('[data-remote-replacement]');
+  if (replacementForm) {
+    event.preventDefault();
+    const panel = replacementForm.closest('[data-device-panel]');
+    replaceRemote(panel, replacementForm);
+    return;
+  }
   const timerForm = event.target.closest('[data-control-form]');
   if (timerForm) {
     event.preventDefault();
@@ -367,8 +330,4 @@ detailRoot?.addEventListener('submit', (event) => {
     return;
   }
 
-  const form = event.target.closest('[data-add-remote]');
-  if (!form) return;
-  event.preventDefault();
-  addRemote(form.closest('[data-device-panel]'), form);
 });

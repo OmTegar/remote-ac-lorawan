@@ -20,11 +20,11 @@ test('AC activity describes power, temperature, mode, fan, swing, eco, and timer
   assert.equal(describe('AC', 'SET_TIMER', { timer: 30 }, { timer: 60 }, 60), 'Timer diubah dari 30 menit menjadi 1 jam');
 });
 
-test('projector activity describes every supported control change', () => {
-  assert.equal(describe('PROJECTOR', 'POWER', { power: false }, { power: true }, true), 'Status Proyektor tersimpan: menyala');
+test('projector power activity states that the saved application value is not physical confirmation', () => {
+  assert.equal(describe('PROJECTOR', 'POWER', { power: false }, { power: true }, true), 'Status Proyektor tersimpan di aplikasi: menyala');
   assert.equal(
     describe('PROJECTOR', 'POWER', { power: true, blank: true }, { power: true, blank: false }, true),
-    'Status Proyektor tersimpan: menyala; tampilan dipulihkan'
+    'Status Proyektor tersimpan di aplikasi: menyala'
   );
   assert.equal(describe('PROJECTOR', 'SET_VOLUME', { volume: 20 }, { volume: 30 }, 30), 'Volume proyektor diubah dari 20 menjadi 30');
   assert.equal(describe('PROJECTOR', 'SET_INPUT', { input: 'HDMI 1' }, { input: 'HDMI 2' }, 'HDMI 2'), 'Input proyektor diubah dari HDMI 1 menjadi HDMI 2');

@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph Current[Implemented application]
+    Browser[Browser MPA] --> Express[Express routes and services]
+    Express --> PG[(PostgreSQL)]
+  end
+  subgraph Prototype[Local prototype, not production integrated]
+    Screen[Screen light sensor A] --> MCU[ESP32 firmware]
+    Ambient[Ambient sensor B] --> MCU
+  end
+  MCU -. planned LoRaWAN end-device link .-> Concentrator[Radio concentrator on Pi]
+  Concentrator -. planned forwarding .-> TTS[The Things Stack]
+  TTS -. planned integration .-> Express
+  Note[No confirmed modem, gateway, TTS integration, or backend sensor ingest] --- MCU

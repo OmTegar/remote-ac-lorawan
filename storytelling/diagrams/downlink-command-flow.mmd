@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as RUANG user
+  participant R as RUANG backend (current DB-only control)
+  participant T as TTS (planned)
+  participant G as Gateway (planned)
+  participant E as ESP32/device (planned)
+  U->>R: request authorized control
+  R->>R: current behavior stores app state + activity
+  Note over R: No physical command currently sent
+  R-->>T: command with ID (future integration)
+  T-->>G: schedule downlink
+  G-->>E: transmit frame
+  E->>E: validate ID, deduplicate, execute if supported
+  E-->>T: application ACK/report (future integration)
+  T-->>R: device report (future integration)
+  Note over T,R: Queued/sent does not prove execution
