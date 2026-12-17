@@ -133,7 +133,14 @@
     <header class="panel-heading"><h2 class="section-title">Aktivitas kontrol</h2><span class="muted" data-activity-total><%= history.length %> terbaru</span></header>
     <div class="device-panel-body" data-activity-content aria-live="polite" aria-relevant="additions text">
       <% if (history.length) { %><div class="history-list">
-        <% history.forEach((log) => { %><div class="history-item" data-log-id="<%= log.id %>"><span><strong><%= log.action.replaceAll('_', ' ') %></strong><br><%= log.remote_label || room.name %> · <%= log.user_name || 'Sistem' %></span><time datetime="<%= log.created_at %>"><%= formatDate(log.created_at) %></time></div><% }); %>
+        <% history.forEach((log) => { %><div class="history-item" data-log-id="<%= log.id %>">
+          <div class="history-copy">
+            <div class="history-heading"><strong class="history-device"><%= log.payload?.device_name || log.remote_label || room.name %></strong><span class="history-kind"><%= (log.remote_category || log.payload?.device_category) === 'PROJECTOR' ? 'Proyektor' : (log.remote_category || log.payload?.device_category) === 'AC' ? 'AC' : 'Kontrol' %></span></div>
+            <p class="history-description"><%= describeActivity(log) %></p>
+            <span class="history-meta"><%= log.user_name || 'Sistem' %></span>
+          </div>
+          <time datetime="<%= log.created_at %>"><%= formatDate(log.created_at) %></time>
+        </div><% }); %>
       </div><% } else { %><p class="muted">Belum ada aktivitas kontrol yang tercatat.</p><% } %>
     </div>
   </section>

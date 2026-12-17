@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const performance = require('../utils/performance');
+const { createActivityPayload } = require('../utils/activity');
 
 const AC_MODES = ['COOL', 'DRY', 'FAN', 'AUTO', 'HEAT'];
 const FAN_SPEEDS = ['AUTO', 'LOW', 'MED', 'HIGH'];
@@ -129,6 +130,11 @@ async function controlRemote(remoteId, userId, action, value) {
     if (!remote.is_active) throw badRequest('Pilih remote aktif sebelum mengirim perintah.');
     const previousState = remote.state;
     const state = applyControl(remote.remote_category, previousState, action, value);
+    const payload = createActivityPayload(remote.remote_category, remote.label, action, value, previousState, state);
+    if (payload.changes.length === 0) {
+      await query('remote.control.commit', 'COMMIT');
+      return { remote, activity: null };
+    }
     const { rows: updated } = await query('remote.control.update_remote', 'UPDATE remotes SET state = $1 WHERE id = $2 RETURNING *', [JSON.stringify(state), remoteId]);
     if (remote.remote_category === 'AC' && action === 'SET_TEMP') {
       await query('remote.control.update_room_temperature', 'UPDATE rooms SET ac_temp = $1 WHERE id = $2', [state.temp, remote.room_id]);
@@ -138,8 +144,8 @@ async function controlRemote(remoteId, userId, action, value) {
     }
     const { rows: activities } = await query(
       'remote.control.insert_activity',
-      'INSERT INTO control_logs (room_id, remote_id, user_id, action, payload) VALUES ($1, $2, $3, $4, $5) RETURNING id, action, created_at',
-      [remote.room_id, remoteId, userId, action, JSON.stringify({ value, before: previousState, after: state })]
+      'INSERT INTO control_logs (room_id, remote_id, user_id, action, payload) VALUES ($1, $2, $3, $4, $5) RETURNING id, action, payload, created_at',
+      [remote.room_id, remoteId, userId, action, JSON.stringify(payload)]
     );
     await query('remote.control.commit', 'COMMIT');
     return { remote: updated[0], activity: activities[0] };
