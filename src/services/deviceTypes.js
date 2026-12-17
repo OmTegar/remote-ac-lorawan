@@ -1,7 +1,8 @@
 const pool = require('../config/db');
+const { timedPoolQuery } = require('../utils/performance');
 
 async function listDeviceTypes() {
-  const { rows } = await pool.query('SELECT * FROM device_types ORDER BY category, type_name, brand_model');
+  const { rows } = await timedPoolQuery(pool, 'device_types.list', 'SELECT * FROM device_types ORDER BY category, type_name, brand_model');
   return rows;
 }
 

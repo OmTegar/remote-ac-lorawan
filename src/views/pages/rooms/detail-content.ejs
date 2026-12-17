@@ -130,10 +130,10 @@
 
 <div class="activity-layout">
   <section class="panel">
-    <header class="panel-heading"><h2 class="section-title">Aktivitas kontrol</h2><span class="muted"><%= history.length %> terbaru</span></header>
+    <header class="panel-heading"><h2 class="section-title">Aktivitas kontrol</h2><span class="muted" data-activity-total><%= history.length %> terbaru</span></header>
     <div class="device-panel-body" data-activity-content aria-live="polite" aria-relevant="additions text">
       <% if (history.length) { %><div class="history-list">
-        <% history.forEach((log) => { %><div class="history-item"><span><strong><%= log.action.replaceAll('_', ' ') %></strong><br><%= log.remote_label || room.name %> · <%= log.user_name || 'Sistem' %></span><time><%= formatDate(log.created_at) %></time></div><% }); %>
+        <% history.forEach((log) => { %><div class="history-item" data-log-id="<%= log.id %>"><span><strong><%= log.action.replaceAll('_', ' ') %></strong><br><%= log.remote_label || room.name %> · <%= log.user_name || 'Sistem' %></span><time datetime="<%= log.created_at %>"><%= formatDate(log.created_at) %></time></div><% }); %>
       </div><% } else { %><p class="muted">Belum ada aktivitas kontrol yang tercatat.</p><% } %>
     </div>
   </section>

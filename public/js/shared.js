@@ -1,5 +1,18 @@
 async function requestApi(url, options = {}) {
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+  const startedAt = performance.now();
+  const logTiming = (status) => {
+    if (document.querySelector('meta[name="performance-logging"]')?.content !== 'true') return;
+    console.info(JSON.stringify({
+      type: 'performance.client_request',
+      method: options.method || 'GET',
+      route: new URL(url, window.location.href).pathname,
+      status,
+      durationMs: Number((performance.now() - startedAt).toFixed(2)),
+      responseBytes: response?.headers.get('content-length') || null,
+      serverTiming: response?.headers.get('server-timing') || null
+    }));
+  };
   let response;
   try {
     response = await fetch(url, {
@@ -12,8 +25,10 @@ async function requestApi(url, options = {}) {
       }
     });
   } catch {
+    logTiming('network_error');
     throw new Error('Koneksi ke server bermasalah. Periksa jaringan lalu coba lagi.');
   }
+  logTiming(response.status);
   if (response.status === 204) return null;
   if (response.status === 401) {
     window.location.assign('/login?notice=session-expired');

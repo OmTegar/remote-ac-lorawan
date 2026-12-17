@@ -72,6 +72,12 @@ Label remote menunjukkan state yang disimpan di aplikasi; bukan konfirmasi peran
 
 Kontrol saat ini menyimpan state perangkat dan log perintah ke database; ia belum mengirim sinyal fisik melalui IR, MQTT, atau LoRaWAN. Integrasikan adapter hardware pada service kontrol sebelum menganggap perintah sebagai eksekusi perangkat. Telemetri yang disediakan seed adalah data demo; ingest sensor produksi perlu menulis `telemetry_logs` dan memperbarui `rooms`.
 
+## Profiling performa kontrol
+
+Set `PERFORMANCE_LOGGING=true` pada environment lokal/staging untuk mengaktifkan log JSON berjenis `performance`. Instrumentasi mencatat durasi request dan middleware session/Passport, waktu akuisisi koneksi pada transaksi kontrol, durasi query yang ditandai pada alur detail ruangan/kontrol, jumlah query terukur per request, snapshot jumlah koneksi pool, serta durasi Fetch API dan header `Server-Timing`. Payload query, password, token, session ID, dan connection string tidak dicatat. Biarkan `false` kecuali sedang melakukan profiling terkontrol; instrumentasi nonaktif secara default.
+
+Kontrol sukses mengembalikan state remote dan entri activity log yang baru dalam response yang sama. Halaman detail menambahkan entri tersebut secara lokal; perubahan kontrol tidak lagi mengambil ulang `/rooms/:id`, telemetry, atau katalog tipe perangkat. Response API tetap menyertakan properti `remote` yang sudah ada dan menambahkan properti `activity`.
+
 ## Branch dan deployment Vercel
 
 - Kerjakan dan verifikasi fitur di branch `development`; setiap push ke branch ini membuat deployment Vercel Preview, bukan production. Branch lain selain `development` dan `main` dilewati.
