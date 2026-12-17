@@ -1,0 +1,31 @@
+<%- include('../../partials/page-header', {
+  title: 'Ruangan',
+  page,
+  subtitle: 'Temukan ruangan dan buka detail untuk melihat perangkat.',
+  headerActions: user.usertype === 'admin' ? '<a class="button button-primary" href="/rooms/new">Tambah ruangan</a>' : ''
+}) %>
+
+<div class="rooms-toolbar">
+  <label class="search-field"><span aria-hidden="true">⌕</span><input type="search" placeholder="Cari nama, kode, atau lokasi" aria-label="Cari ruangan" data-room-search></label>
+  <span class="room-count"><span data-room-count><%= rooms.length %></span> ruangan</span>
+</div>
+<div class="room-list" data-room-list>
+  <% rooms.forEach((room) => { %>
+    <article class="panel room-card" data-room-card data-search="<%= `${room.name} ${room.code} ${room.floor_or_location || ''}`.toLocaleLowerCase('id') %>">
+      <div class="room-card-name">
+        <a href="/rooms/<%= room.id %>"><%= room.name %></a>
+        <small><%= room.code %> · <%= room.floor_or_location || 'Lokasi belum diatur' %></small>
+      </div>
+      <div class="room-card-data"><span>Suhu ruangan</span><strong><%= room.room_temp ?? '—' %><% if (room.room_temp !== null) { %> °C<% } %></strong></div>
+      <div class="room-card-data"><span>Setpoint AC</span><strong><%= room.ac_temp ?? '—' %><% if (room.ac_temp !== null) { %> °C<% } %></strong></div>
+      <div class="room-card-data"><span>Telemetri terakhir</span><strong><%= room.last_telemetry_at ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(room.last_telemetry_at)) : 'Belum ada data' %></strong></div>
+      <a class="button button-secondary" href="/rooms/<%= room.id %>" aria-label="Buka <%= room.name %>">Lihat detail</a>
+    </article>
+  <% }); %>
+</div>
+<div class="panel empty-state" data-room-empty <%= rooms.length ? 'hidden' : '' %>>
+  <h2 data-empty-title><%= rooms.length ? 'Tidak ada ruangan yang cocok' : 'Belum ada ruangan terdaftar' %></h2>
+  <p data-empty-description><%= rooms.length ? 'Coba kata pencarian lain.' : 'Ruangan akan tampil setelah terdaftar di sistem.' %></p>
+  <% if (!rooms.length && user.usertype === 'admin') { %><a class="button button-primary" href="/rooms/new">Tambah ruangan</a><% } %>
+</div>
+<footer class="page-footer"><span>RUANG / RUANGAN</span><span>Informasi perangkat dan telemetri berasal dari data tersimpan.</span></footer>

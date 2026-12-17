@@ -1,0 +1,68 @@
+<%- include('../../partials/page-header', {
+  title: 'Manajemen pengguna',
+  page,
+  breadcrumbCurrent: 'Manajemen pengguna',
+  subtitle: 'Buat akun, perbarui informasi, reset password, atau nonaktifkan akses.'
+}) %>
+
+<div class="user-admin-layout">
+  <input type="hidden" value="<%= user.id %>" data-current-user-id>
+  <details class="panel user-create-panel">
+    <summary>Tambah pengguna baru</summary>
+    <form class="user-create-form" data-user-create>
+      <div class="form-field"><label for="new-user-name">Nama lengkap</label><input id="new-user-name" name="name" maxlength="120" autocomplete="name" required></div>
+      <div class="form-field"><label for="new-user-username">Username</label><input id="new-user-username" name="username" minlength="3" maxlength="60" pattern="[A-Za-z0-9._-]+" autocomplete="username" required></div>
+      <div class="form-field"><label for="new-user-email">Alamat email</label><input id="new-user-email" name="email" type="email" maxlength="160" autocomplete="email" required></div>
+      <div class="form-field"><label for="new-user-role">Hak akses</label><select id="new-user-role" name="usertype" required><option value="user">Pengguna</option><option value="admin">Administrator</option></select></div>
+      <div class="form-field"><label for="new-user-password">Password awal</label><input id="new-user-password" name="password" type="password" minlength="4" maxlength="200" autocomplete="new-password" required><small class="field-help">Minimal 4 karakter. Kombinasi karakter bebas.</small></div>
+      <p class="form-error" data-create-error role="alert"></p>
+      <div class="form-actions"><button class="button button-primary" type="submit">Buat pengguna</button></div>
+    </form>
+  </details>
+
+  <section class="panel" aria-labelledby="user-list-title">
+    <div class="user-table-toolbar">
+      <div><h2 class="section-title" id="user-list-title">Pengguna terdaftar</h2><span class="room-count"><span data-user-total><%= total %></span> akun</span></div>
+      <label class="search-field"><span aria-hidden="true">⌕</span><input type="search" placeholder="Cari nama, email, username" aria-label="Cari pengguna" data-user-search></label>
+    </div>
+    <p class="inline-loading" data-user-loading hidden>Memuat data pengguna…</p>
+    <p class="form-error user-list-error" data-user-error role="alert"></p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Nama</th><th>Email / username</th><th>Role</th><th>Dibuat</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody data-user-rows>
+          <% users.forEach((account) => { %>
+            <tr data-user-row="<%= account.id %>" data-user-name="<%= account.name %>" data-user-email="<%= account.email %>" data-user-username="<%= account.username %>" data-user-role="<%= account.usertype %>">
+              <td><strong><%= account.name %></strong></td>
+              <td><%= account.email %><small>@<%= account.username %></small></td>
+              <td><%= account.usertype === 'admin' ? 'Administrator' : 'Pengguna' %></td>
+              <td><%= formatDate(account.created_at) %></td>
+              <td><span class="status-label <%= account.is_active ? 'user-status-active' : 'user-status-inactive' %>"><%= account.is_active ? 'Aktif' : 'Nonaktif' %></span></td>
+              <td><div class="user-row-actions">
+                <% if (account.id !== user.id) { %>
+                  <button class="button button-secondary" type="button" data-user-action="edit" data-user-id="<%= account.id %>">Edit</button>
+                  <button class="button button-secondary" type="button" data-user-action="password" data-user-id="<%= account.id %>">Reset password</button>
+                  <button class="button <%= account.is_active ? 'button-danger' : 'button-secondary' %>" type="button" data-user-action="status" data-user-id="<%= account.id %>" data-active="<%= account.is_active %>"><%= account.is_active ? 'Nonaktifkan' : 'Aktifkan' %></button>
+                <% } else { %><span class="muted">Akun Anda — kelola di Profil Saya</span><% } %>
+              </div></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel-empty-inline" data-user-empty <%= users.length ? 'hidden' : '' %>><strong>Belum ada pengguna yang cocok</strong><span>Ubah pencarian atau tambahkan akun baru.</span></div>
+    <div class="pagination">
+      <span data-page-label>Menampilkan <%= users.length ? 1 : 0 %>–<%= users.length %> dari <%= total %></span>
+      <div><button class="button button-secondary" type="button" data-page-prev disabled>Sebelumnya</button> <button class="button button-secondary" type="button" data-page-next <%= total <= limit ? 'disabled' : '' %>>Berikutnya</button></div>
+    </div>
+  </section>
+</div>
+
+<dialog class="confirm-dialog account-dialog" data-user-dialog aria-labelledby="user-dialog-title">
+  <form method="dialog"><button class="dialog-close" aria-label="Tutup">×</button></form>
+  <p class="eyebrow" data-dialog-eyebrow>AKUN PENGGUNA</p>
+  <h2 id="user-dialog-title" data-dialog-title></h2>
+  <form class="form-stack" data-dialog-form></form>
+  <p class="form-error" data-dialog-error role="alert"></p>
+</dialog>
+<footer class="page-footer"><span>RUANG / ADMINISTRASI</span><span>Akun dinonaktifkan untuk menjaga histori dan relasi data.</span></footer>

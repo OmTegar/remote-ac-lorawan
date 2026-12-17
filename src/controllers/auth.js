@@ -1,4 +1,5 @@
 const passport = require('passport');
+const userService = require('../services/users');
 
 function login(req, res, next) {
   passport.authenticate('local', (error, user, info) => {
@@ -26,4 +27,17 @@ function me(req, res) {
   res.json({ user: req.user || null });
 }
 
-module.exports = { login, logout, me };
+async function updateProfile(req, res) {
+  const user = await userService.updateOwnProfile(req.user.id, req.validated.body);
+  console.info(JSON.stringify({ event: 'account.profile.updated', actorId: req.user.id, targetId: req.user.id }));
+  return res.json({ user });
+}
+
+async function changePassword(req, res) {
+  const { current_password: currentPassword, new_password: newPassword } = req.validated.body;
+  await userService.changeOwnPassword(req.user.id, req.sessionID, currentPassword, newPassword);
+  console.info(JSON.stringify({ event: 'account.password.changed', actorId: req.user.id, targetId: req.user.id }));
+  return res.json({ message: 'Password berhasil diperbarui. Sesi lain telah dikeluarkan.' });
+}
+
+module.exports = { login, logout, me, updateProfile, changePassword };

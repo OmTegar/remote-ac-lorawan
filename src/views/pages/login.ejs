@@ -1,0 +1,27 @@
+<%
+  const body = `
+  <main class="login-layout">
+    <section class="login-card" aria-labelledby="login-title">
+      <a class="brand login-brand" href="/login"><span class="brand-mark" aria-hidden="true">R</span><span>RUANG<span class="brand-period">.</span></span></a>
+      <p class="eyebrow">KONSOL OPERASIONAL</p>
+      <h1 id="login-title">Selamat datang</h1>
+      <p class="login-intro">Masuk untuk melihat ruangan dan mengelola perangkat.</p>
+      <div class="notice" role="status" data-notice hidden></div>
+      <form class="form-stack" data-login-form>
+        <div class="form-field"><label for="identifier">Email atau username</label><input id="identifier" name="identifier" type="text" autocomplete="username" placeholder="Masukkan email atau username" required maxlength="160"></div>
+        <div class="form-field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password" required minlength="4" maxlength="200"></div>
+        <p class="form-error" data-login-error role="alert"></p>
+        <button class="button button-primary button-wide" type="submit"><span data-submit-label>Masuk</span><span aria-hidden="true">→</span></button>
+      </form>
+      <p class="login-footnote">Akses menggunakan akun yang telah diberikan administrator.</p>
+    </section>
+    <aside class="login-aside" aria-label="Informasi aplikasi">
+      <div class="aside-grid" aria-hidden="true"></div>
+      <div class="aside-copy"><span class="eyebrow">RUANG / REMOTE OPERATIONS</span><h2>Kelola fasilitas,<br><em>dengan lebih jelas.</em></h2><p>Pantau informasi ruangan dan kelola kontrol perangkat dari satu tempat.</p></div>
+      <span class="aside-foot">KONSOL MANAJEMEN FASILITAS</span>
+    </aside>
+  </main>
+  `;
+  const pageScript = '/js/pages/login.js';
+%>
+<%- include('../layouts/main', { body, title, page, pageScript }) %>
