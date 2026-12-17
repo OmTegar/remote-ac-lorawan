@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const performance = require('../utils/performance');
 
 const AC_MODES = ['COOL', 'DRY', 'FAN', 'AUTO', 'HEAT'];
 const FAN_SPEEDS = ['AUTO', 'LOW', 'MED', 'HIGH'];
@@ -110,30 +111,40 @@ function applyControl(category, current, action, value) {
 }
 
 async function controlRemote(remoteId, userId, action, value) {
-  const client = await pool.connect();
+  const acquisitionStartedAt = performance.isEnabled() ? process.hrtime.bigint() : null;
+  let client;
   try {
-    await client.query('BEGIN');
-    const { rows } = await client.query('SELECT * FROM remotes WHERE id = $1 FOR UPDATE', [remoteId]);
+    client = await pool.connect();
+  } finally {
+    if (acquisitionStartedAt) {
+      performance.recordPoolAcquire(pool, 'remote.control', performance.elapsedMilliseconds(acquisitionStartedAt));
+    }
+  }
+  const query = (label, sql, values = []) => performance.timedClientQuery(client, pool, label, sql, values);
+  try {
+    await query('remote.control.begin', 'BEGIN');
+    const { rows } = await query('remote.control.lock_remote', 'SELECT * FROM remotes WHERE id = $1 FOR UPDATE', [remoteId]);
     const remote = rows[0];
     if (!remote) throw badRequest('Remote tidak ditemukan.');
     if (!remote.is_active) throw badRequest('Pilih remote aktif sebelum mengirim perintah.');
     const previousState = remote.state;
     const state = applyControl(remote.remote_category, previousState, action, value);
-    const { rows: updated } = await client.query('UPDATE remotes SET state = $1 WHERE id = $2 RETURNING *', [JSON.stringify(state), remoteId]);
+    const { rows: updated } = await query('remote.control.update_remote', 'UPDATE remotes SET state = $1 WHERE id = $2 RETURNING *', [JSON.stringify(state), remoteId]);
     if (remote.remote_category === 'AC' && action === 'SET_TEMP') {
-      await client.query('UPDATE rooms SET ac_temp = $1 WHERE id = $2', [state.temp, remote.room_id]);
+      await query('remote.control.update_room_temperature', 'UPDATE rooms SET ac_temp = $1 WHERE id = $2', [state.temp, remote.room_id]);
     }
     if (remote.remote_category === 'PROJECTOR' && action === 'POWER') {
-      await client.query('UPDATE rooms SET projector_status = $1 WHERE id = $2', [state.power ? 'ON' : 'OFF', remote.room_id]);
+      await query('remote.control.update_room_projector', 'UPDATE rooms SET projector_status = $1 WHERE id = $2', [state.power ? 'ON' : 'OFF', remote.room_id]);
     }
-    await client.query(
-      'INSERT INTO control_logs (room_id, remote_id, user_id, action, payload) VALUES ($1, $2, $3, $4, $5)',
+    const { rows: activities } = await query(
+      'remote.control.insert_activity',
+      'INSERT INTO control_logs (room_id, remote_id, user_id, action, payload) VALUES ($1, $2, $3, $4, $5) RETURNING id, action, created_at',
       [remote.room_id, remoteId, userId, action, JSON.stringify({ value, before: previousState, after: state })]
     );
-    await client.query('COMMIT');
-    return updated[0];
+    await query('remote.control.commit', 'COMMIT');
+    return { remote: updated[0], activity: activities[0] };
   } catch (error) {
-    await client.query('ROLLBACK');
+    await query('remote.control.rollback', 'ROLLBACK');
     throw error;
   } finally {
     client.release();

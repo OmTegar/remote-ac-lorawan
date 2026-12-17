@@ -1,17 +1,6 @@
 const detailRoot = document.querySelector('.main-content');
-const panelControls = [
-  '[data-control]',
-  '[data-control-select]',
-  '[data-control-toggle]',
-  '[data-control-input]',
-  '[data-control-form] button[type="submit"]',
-  '[data-control-form] input',
-  '[data-active-remote]',
-  '[data-add-remote] input',
-  '[data-add-remote] select',
-  '[data-add-remote] button[type="submit"]'
-].join(',');
 const disabledBeforeRequest = new WeakMap();
+const controlQueues = new WeakMap();
 
 function getRemoteState(panel) {
   try {
@@ -22,54 +11,64 @@ function getRemoteState(panel) {
 }
 
 function setPanelBusy(panel, source, busy) {
-  panel.dataset.busy = String(busy);
   if (source) {
     source.setAttribute('aria-busy', String(busy));
     source.classList.toggle('is-loading', busy);
-  }
-  panel.querySelectorAll(panelControls).forEach((control) => {
     if (busy) {
-      disabledBeforeRequest.set(control, control.disabled);
-      control.disabled = true;
+      disabledBeforeRequest.set(source, source.disabled);
+      source.disabled = true;
     } else {
-      control.disabled = disabledBeforeRequest.get(control) || false;
-      disabledBeforeRequest.delete(control);
+      source.disabled = disabledBeforeRequest.get(source) || false;
+      disabledBeforeRequest.delete(source);
     }
-  });
+  }
 }
 
-function updateControlValues(panel, state) {
-  const category = panel.dataset.devicePanel;
-  const remoteId = panel.dataset.currentRemoteId;
-  panel.querySelectorAll('[data-control], [data-control-select], [data-control-toggle], [data-control-input], [data-control-form]')
-    .forEach((control) => { control.dataset.remoteId = remoteId; });
+function enqueuePanelOperation(panel, source, operation, action = null) {
+  setPanelBusy(panel, source, true);
+  const previous = controlQueues.get(panel) || Promise.resolve();
+  const current = previous.catch(() => {}).then(operation).finally(() => {
+    setPanelBusy(panel, source, false);
+    if (action) updateControlValues(panel, getRemoteState(panel), action);
+  });
+  controlQueues.set(panel, current);
+  const clearQueue = () => {
+    if (controlQueues.get(panel) === current) controlQueues.delete(panel);
+  };
+  current.then(clearQueue, clearQueue);
+  return current;
+}
 
+function updateControlValues(panel, state, action = null) {
+  const category = panel.dataset.devicePanel;
   const power = panel.querySelector('[data-control][data-action="POWER"]');
-  if (power) {
+  if ((!action || action === 'POWER') && power) {
     power.dataset.value = JSON.stringify(!state.power);
     power.classList.toggle('is-on', Boolean(state.power));
     power.textContent = state.power ? 'ON tersimpan · Matikan' : 'OFF tersimpan · Nyalakan';
   }
 
   if (category === 'AC') {
-    const temperature = Number(state.temp);
-    const temperatureText = panel.querySelector('[data-current-temp]');
-    if (temperatureText) temperatureText.textContent = String(temperature);
-    const [down, up] = panel.querySelectorAll('[data-control][data-action="SET_TEMP"]');
-    if (down) down.disabled = temperature <= 16;
-    if (up) up.disabled = temperature >= 30;
+    if (!action || action === 'SET_TEMP') {
+      const temperature = Number(state.temp);
+      const temperatureText = panel.querySelector('[data-current-temp]');
+      if (temperatureText) temperatureText.textContent = String(temperature);
+      const [down, up] = panel.querySelectorAll('[data-control][data-action="SET_TEMP"]');
+      if (down) down.disabled = temperature <= 16;
+      if (up) up.disabled = temperature >= 30;
+      const summary = detailRoot.querySelector('[data-setpoint-summary]');
+      if (summary) summary.textContent = `${temperature} °C`;
+    }
     const mode = panel.querySelector('[data-action="SET_MODE"]');
     const fan = panel.querySelector('[data-action="SET_FAN"]');
     const swing = panel.querySelector('[data-action="SET_SWING"]');
     const eco = panel.querySelector('[data-action="SET_ECO"]');
     const timer = panel.querySelector('[data-action="SET_TIMER"] [name="value"]');
-    if (mode) mode.value = state.mode;
-    if (fan) fan.value = state.fan;
-    if (swing) swing.checked = Boolean(state.swing);
-    if (eco) eco.checked = Boolean(state.eco);
-    if (timer) timer.value = state.timer ?? '';
-    const summary = detailRoot.querySelector('[data-setpoint-summary]');
-    if (summary) summary.textContent = `${temperature} °C`;
+    if ((!action || action === 'SET_MODE') && mode) mode.value = state.mode;
+    if ((!action || action === 'SET_FAN') && fan) fan.value = state.fan;
+    if ((!action || action === 'SET_SWING') && swing) swing.checked = Boolean(state.swing);
+    if ((!action || action === 'SET_ECO') && eco) eco.checked = Boolean(state.eco);
+    if ((!action || action === 'SET_TIMER') && timer) timer.value = state.timer ?? '';
   } else {
     const input = panel.querySelector('[data-action="SET_INPUT"]');
     const aspect = panel.querySelector('[data-action="SET_ASPECT"]');
@@ -79,45 +78,53 @@ function updateControlValues(panel, state) {
     const frozen = panel.querySelector('[data-action="FREEZE"]');
     const keystone = panel.querySelector('[data-action="ADJUST_KEYSTONE"]');
     const focus = panel.querySelector('[data-action="ADJUST_FOCUS"]');
-    if (input) input.value = state.input;
-    if (aspect) aspect.value = state.aspect;
-    if (volume) volume.textContent = state.muted ? 'Mute' : String(state.volume);
-    const [volumeDown, volumeUp] = panel.querySelectorAll('[data-action="SET_VOLUME"]');
-    if (volumeDown) volumeDown.disabled = Number(state.volume) <= 0;
-    if (volumeUp) volumeUp.disabled = Number(state.volume) >= 100;
-    if (blank) {
+    if ((!action || action === 'SET_INPUT') && input) input.value = state.input;
+    if ((!action || action === 'SET_ASPECT') && aspect) aspect.value = state.aspect;
+    if ((!action || action === 'SET_VOLUME' || action === 'MUTE') && volume) {
+      volume.textContent = state.muted ? 'Mute' : String(state.volume);
+    }
+    if (!action || action === 'SET_VOLUME') {
+      const [volumeDown, volumeUp] = panel.querySelectorAll('[data-action="SET_VOLUME"]');
+      if (volumeDown) volumeDown.disabled = Number(state.volume) <= 0;
+      if (volumeUp) volumeUp.disabled = Number(state.volume) >= 100;
+    }
+    if ((!action || action === 'BLANK') && blank) {
       blank.dataset.value = JSON.stringify(!state.blank);
       blank.textContent = state.blank ? 'Pulihkan gambar' : 'Blank layar';
     }
-    if (mute) {
+    if ((!action || action === 'MUTE') && mute) {
       mute.dataset.value = JSON.stringify(!state.muted);
       mute.textContent = state.muted ? 'Nyalakan suara' : 'Matikan suara';
     }
-    if (frozen) frozen.checked = Boolean(state.frozen);
-    if (keystone) keystone.value = state.keystone;
-    if (focus) focus.value = state.focus;
+    if ((!action || action === 'FREEZE') && frozen) frozen.checked = Boolean(state.frozen);
+    if ((!action || action === 'ADJUST_KEYSTONE') && keystone) keystone.value = state.keystone;
+    if ((!action || action === 'ADJUST_FOCUS') && focus) focus.value = state.focus;
     const summary = detailRoot.querySelector('[data-projector-summary]');
-    if (summary && panel.dataset.currentRemoteId) summary.textContent = state.power ? 'ON' : 'OFF';
+    if ((!action || action === 'POWER') && summary && panel.dataset.currentRemoteId) {
+      summary.textContent = state.power ? 'ON' : 'OFF';
+    }
   }
 }
 
-function applyRemote(panel, remote) {
+function applyRemote(panel, remote, action = null) {
   const state = typeof remote.state === 'string' ? JSON.parse(remote.state) : remote.state;
   panel.dataset.currentRemoteId = String(remote.id);
   panel.dataset.currentState = JSON.stringify(state);
   const selector = panel.querySelector('[data-active-remote]');
-  if (selector) selector.value = String(remote.id);
-  selector?.querySelectorAll('option').forEach((option) => {
-    option.textContent = `${option.dataset.label}${option.value === String(remote.id) ? ' · aktif' : ''}`;
-  });
-  const selectedOption = selector?.selectedOptions[0];
-  const label = panel.querySelector('[data-remote-label]');
-  const description = panel.querySelector('[data-remote-description]');
-  if (label) label.textContent = selectedOption?.dataset.label || remote.label;
-  if (description) description.textContent = selectedOption?.dataset.description || '';
-  const remoteStatus = panel.querySelector('[data-remote-status]');
-  if (remoteStatus) remoteStatus.textContent = remote.is_active ? 'Remote aktif' : 'Remote tersimpan';
-  updateControlValues(panel, state);
+  if (!action) {
+    if (selector) selector.value = String(remote.id);
+    selector?.querySelectorAll('option').forEach((option) => {
+      option.textContent = `${option.dataset.label}${option.value === String(remote.id) ? ' · aktif' : ''}`;
+    });
+    const selectedOption = selector?.selectedOptions[0];
+    const label = panel.querySelector('[data-remote-label]');
+    const description = panel.querySelector('[data-remote-description]');
+    if (label) label.textContent = selectedOption?.dataset.label || remote.label;
+    if (description) description.textContent = selectedOption?.dataset.description || '';
+    const remoteStatus = panel.querySelector('[data-remote-status]');
+    if (remoteStatus) remoteStatus.textContent = remote.is_active ? 'Remote aktif' : 'Remote tersimpan';
+  }
+  updateControlValues(panel, state, action);
 }
 
 function snapshotRemote(panel) {
@@ -127,6 +134,40 @@ function snapshotRemote(panel) {
     is_active: true,
     state: getRemoteState(panel)
   };
+}
+
+function appendActivity(activity) {
+  if (!activity) return;
+  const content = detailRoot.querySelector('[data-activity-content]');
+  if (!content || content.querySelector(`[data-log-id="${CSS.escape(String(activity.id))}"]`)) return;
+  let list = content.querySelector('.history-list');
+  if (!list) {
+    content.replaceChildren();
+    list = document.createElement('div');
+    list.className = 'history-list';
+    content.append(list);
+  }
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.dataset.logId = activity.id;
+  const description = document.createElement('span');
+  const action = document.createElement('strong');
+  action.textContent = String(activity.action || '').replaceAll('_', ' ');
+  description.append(action, document.createElement('br'));
+  description.append(
+    document.createTextNode(`${activity.remote_label || 'Remote'} · ${activity.user_name || 'Pengguna'}`)
+  );
+  const time = document.createElement('time');
+  time.dateTime = activity.created_at;
+  const createdAt = new Date(activity.created_at);
+  time.textContent = Number.isNaN(createdAt.getTime())
+    ? 'Baru saja'
+    : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(createdAt);
+  item.append(description, time);
+  list.prepend(item);
+  while (list.children.length > 12) list.lastElementChild.remove();
+  const total = detailRoot.querySelector('[data-activity-total]');
+  if (total) total.textContent = `${list.children.length} terbaru`;
 }
 
 async function fetchRoomDocument(roomId) {
@@ -154,18 +195,6 @@ async function fetchRoomDocument(roomId) {
   return nextDocument;
 }
 
-async function refreshActivity(nextDocument) {
-  const currentActivity = detailRoot.querySelector('[data-activity-content]');
-  const updatedActivity = nextDocument.querySelector('[data-activity-content]');
-  if (!currentActivity || !updatedActivity) throw new Error('Bagian aktivitas tidak tersedia pada respons.');
-  currentActivity.replaceChildren(...[...updatedActivity.childNodes].map((node) => node.cloneNode(true)));
-}
-
-async function refreshAfterControl(roomId) {
-  const nextDocument = await fetchRoomDocument(roomId);
-  await refreshActivity(nextDocument);
-}
-
 function actionMessage(action) {
   const messages = {
     POWER: 'Status daya',
@@ -187,58 +216,48 @@ function actionMessage(action) {
   return messages[action] || 'Perubahan';
 }
 
-async function saveControl(panel, source, action, value) {
-  if (panel.dataset.busy === 'true' || !panel.dataset.currentRemoteId) return;
-  const before = snapshotRemote(panel);
-  setPanelBusy(panel, source, true);
-  try {
-    const result = await requestApi(`/api/remotes/${encodeURIComponent(before.id)}/control`, {
-      method: 'PATCH',
-      body: JSON.stringify({ action, value })
-    });
-    applyRemote(panel, result.remote);
+function saveControl(panel, source, action, intent) {
+  if (!panel?.dataset.currentRemoteId) return Promise.resolve();
+  return enqueuePanelOperation(panel, source, async () => {
+    const before = snapshotRemote(panel);
+    const value = getIntentValue(action, intent, before.state);
     try {
-      await refreshAfterControl(panel.dataset.roomId);
+      const result = await requestApi(`/api/remotes/${encodeURIComponent(panel.dataset.currentRemoteId)}/control`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action, value })
+      });
+      applyRemote(panel, result.remote, action);
+      appendActivity(result.activity);
       showToast(`${actionMessage(action)} berhasil disimpan di aplikasi.`);
-    } catch (activityError) {
-      console.error('Control saved but activity refresh failed:', activityError);
-      showToast(`${actionMessage(action)} tersimpan di aplikasi, tetapi aktivitas terbaru belum dapat dimuat.`, true);
+    } catch (error) {
+      applyRemote(panel, before, action);
+      showToast(`${actionMessage(action)} tidak berhasil disimpan: ${error.message}`, true);
     }
-  } catch (error) {
-    applyRemote(panel, before);
-    showToast(`${actionMessage(action)} tidak berhasil disimpan: ${error.message}`, true);
-  } finally {
-    setPanelBusy(panel, source, false);
-    updateControlValues(panel, getRemoteState(panel));
-  }
+  }, action);
 }
 
-function controlValue(control, state) {
-  if (control.dataset.delta) {
-    const property = control.dataset.action === 'SET_TEMP' ? 'temp' : 'volume';
-    return Number(state[property]) + Number(control.dataset.delta);
-  }
-  return JSON.parse(control.dataset.value);
+function getIntentValue(action, intent, state) {
+  if (!intent.delta) return intent.value;
+  const property = action === 'SET_TEMP' ? 'temp' : 'volume';
+  return Number(state[property]) + intent.delta;
 }
 
-async function activateRemote(panel, selector) {
-  if (panel.dataset.busy === 'true') return;
-  const before = snapshotRemote(panel);
-  setPanelBusy(panel, selector, true);
-  try {
-    const result = await requestApi(
-      `/api/rooms/${encodeURIComponent(panel.dataset.roomId)}/remotes/${encodeURIComponent(selector.value)}/activate`,
-      { method: 'PATCH' }
-    );
-    applyRemote(panel, result.remote);
-    showToast('Remote aktif berhasil diperbarui di aplikasi.');
-  } catch (error) {
-    applyRemote(panel, before);
-    showToast(`Remote aktif tidak berubah: ${error.message}`, true);
-  } finally {
-    setPanelBusy(panel, selector, false);
-    updateControlValues(panel, getRemoteState(panel));
-  }
+function activateRemote(panel, selector) {
+  const selectedRemoteId = selector.value;
+  return enqueuePanelOperation(panel, selector, async () => {
+    const before = snapshotRemote(panel);
+    try {
+      const result = await requestApi(
+        `/api/rooms/${encodeURIComponent(panel.dataset.roomId)}/remotes/${encodeURIComponent(selectedRemoteId)}/activate`,
+        { method: 'PATCH' }
+      );
+      applyRemote(panel, result.remote);
+      showToast('Remote aktif berhasil diperbarui di aplikasi.');
+    } catch (error) {
+      applyRemote(panel, before);
+      showToast(`Remote aktif tidak berubah: ${error.message}`, true);
+    }
+  });
 }
 
 async function reloadPanelAfterAdd(panel) {
@@ -246,7 +265,6 @@ async function reloadPanelAfterAdd(panel) {
   const nextDocument = await fetchRoomDocument(panel.dataset.roomId);
   const updatedPanel = nextDocument.querySelector(`[data-device-panel="${panel.dataset.devicePanel}"]`);
   if (!updatedPanel) throw new Error('Panel remote terbaru tidak tersedia.');
-  await refreshActivity(nextDocument);
   panel.replaceWith(document.importNode(updatedPanel, true));
   window.scrollTo({ top: scrollY, behavior: 'auto' });
 }
@@ -265,11 +283,11 @@ async function addRemote(panel, form) {
       showToast('Remote berhasil ditambahkan dan dipilih di aplikasi.');
     } catch (refreshError) {
       console.error('Remote added but panel refresh failed:', refreshError);
-      setPanelBusy(panel, submit, false);
       showToast('Remote berhasil ditambahkan, tetapi panel belum dapat diperbarui. Muat ulang halaman untuk melihatnya.', true);
     }
   } catch (error) {
     showToast(`Remote tidak berhasil ditambahkan: ${error.message}`, true);
+  } finally {
     setPanelBusy(panel, submit, false);
   }
 }
@@ -280,8 +298,10 @@ detailRoot?.addEventListener('click', (event) => {
   const panel = control.closest('[data-device-panel]');
   if (!panel) return;
   try {
-    const value = controlValue(control, getRemoteState(panel));
-    saveControl(panel, control, control.dataset.action, value);
+    const intent = control.dataset.delta
+      ? { delta: Number(control.dataset.delta) }
+      : { value: JSON.parse(control.dataset.value) };
+    saveControl(panel, control, control.dataset.action, intent);
   } catch {
     showToast('Nilai kontrol tidak valid. Periksa pilihan lalu coba lagi.', true);
   }
@@ -296,11 +316,11 @@ detailRoot?.addEventListener('change', (event) => {
     return;
   }
   if (control.matches('[data-control-select]')) {
-    saveControl(panel, control, control.dataset.action, control.value);
+    saveControl(panel, control, control.dataset.action, { value: control.value });
     return;
   }
   if (control.matches('[data-control-toggle]')) {
-    saveControl(panel, control, control.dataset.action, control.checked);
+    saveControl(panel, control, control.dataset.action, { value: control.checked });
     return;
   }
   if (control.matches('[data-control-input]')) {
@@ -308,7 +328,7 @@ detailRoot?.addEventListener('change', (event) => {
       control.reportValidity();
       return;
     }
-    saveControl(panel, control, control.dataset.action, Number(control.value));
+    saveControl(panel, control, control.dataset.action, { value: Number(control.value) });
   }
 });
 
@@ -326,7 +346,7 @@ detailRoot?.addEventListener('submit', (event) => {
       panel,
       timerForm.querySelector('button[type="submit"]'),
       timerForm.dataset.action,
-      field.value === '' ? null : Number(field.value)
+      { value: field.value === '' ? null : Number(field.value) }
     );
     return;
   }
