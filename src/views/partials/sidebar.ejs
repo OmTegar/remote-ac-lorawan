@@ -1,0 +1,46 @@
+<aside class="sidebar" id="primary-sidebar" data-sidebar aria-label="Navigasi utama">
+  <div class="sidebar-brand-row">
+    <a class="brand" href="/dashboard" aria-label="RUANG, ke dashboard">
+      <span class="brand-mark" aria-hidden="true">R</span><span>RUANG<span class="brand-period">.</span></span>
+    </a>
+    <button class="icon-button sidebar-close" type="button" data-sidebar-close aria-label="Tutup navigasi">×</button>
+  </div>
+  <div class="sidebar-navigation">
+    <p class="nav-caption">RUANG KERJA</p>
+    <nav class="primary-nav" aria-label="Ruang kerja">
+      <a class="nav-item <%= page === 'dashboard' ? 'is-active' : '' %>" href="/dashboard" <%= page === 'dashboard' ? 'aria-current="page"' : '' %>>
+        <span class="nav-symbol" aria-hidden="true">⌂</span>Dashboard
+      </a>
+      <a class="nav-item <%= page === 'rooms' ? 'is-active' : '' %>" href="/rooms" <%= page === 'rooms' ? 'aria-current="page"' : '' %>>
+        <span class="nav-symbol" aria-hidden="true">▦</span>Ruangan
+      </a>
+    </nav>
+    <% if (user && user.usertype === 'admin') { %>
+      <p class="nav-caption nav-caption-spaced">ADMINISTRASI</p>
+      <nav class="primary-nav" aria-label="Administrasi">
+        <a class="nav-item <%= page === 'device-types' ? 'is-active' : '' %>" href="/admin/device-types" <%= page === 'device-types' ? 'aria-current="page"' : '' %>>
+          <span class="nav-symbol" aria-hidden="true">⚙</span>Tipe perangkat
+        </a>
+        <a class="nav-item <%= page === 'users' ? 'is-active' : '' %>" href="/admin/users" <%= page === 'users' ? 'aria-current="page"' : '' %>>
+          <span class="nav-symbol" aria-hidden="true">♙</span>Manajemen pengguna
+        </a>
+      </nav>
+    <% } %>
+  </div>
+  <div class="sidebar-footer">
+    <p class="sidebar-note">Status dan perintah mengikuti data yang tersimpan di aplikasi.</p>
+    <div class="profile-menu-wrap" data-profile-menu>
+      <button class="profile-trigger" type="button" data-profile-toggle aria-expanded="false" aria-controls="profile-menu">
+        <span class="avatar" aria-hidden="true"><%= (user.name || 'R').trim().charAt(0).toUpperCase() %></span>
+        <span class="account-copy"><strong><%= user.name %></strong><small><%= user.usertype === 'admin' ? 'Administrator' : 'Pengguna' %></small></span>
+        <span class="profile-chevron" aria-hidden="true">⌃</span>
+      </button>
+      <div class="profile-menu" id="profile-menu" data-profile-dropdown hidden>
+        <a href="/profile"><span aria-hidden="true">◉</span>Profil saya</a>
+        <a href="/profile#change-password"><span aria-hidden="true">⌑</span>Ganti password</a>
+        <div class="profile-menu-divider"></div>
+        <button type="button" data-logout-open><span aria-hidden="true">↗</span>Logout</button>
+      </div>
+    </div>
+  </div>
+</aside>

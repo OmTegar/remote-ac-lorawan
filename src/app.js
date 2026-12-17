@@ -12,6 +12,8 @@ const authRoutes = require('./routes/auth');
 const roomRoutes = require('./routes/rooms');
 const deviceTypeRoutes = require('./routes/deviceTypes');
 const remoteRoutes = require('./routes/remotes');
+const userRoutes = require('./routes/users');
+const pageRoutes = require('./routes/pages');
 const { notFound, errorHandler } = require('./middlewares/errors');
 
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
@@ -22,6 +24,8 @@ const app = express();
 const PgSession = connectPgSimple(session);
 const secureCookie = process.env.SESSION_COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
 
+app.set('view engine', 'ejs');
+app.set('views', path.resolve(__dirname, 'views'));
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({
@@ -46,6 +50,10 @@ app.use(session({
 configurePassport(passport);
 app.use(passport.initialize());
 app.use(passport.session());
+app.use((req, res, next) => {
+  res.locals.csrfToken = req.session?.csrfToken || null;
+  next();
+});
 
 app.get('/api/health', async (req, res, next) => {
   try {
@@ -60,6 +68,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/device-types', deviceTypeRoutes);
 app.use('/api/remotes', remoteRoutes);
+app.use('/api/users', userRoutes);
+app.use('/', pageRoutes);
 app.use(express.static(path.resolve(__dirname, '../public')));
 app.use('/api', notFound);
 app.use(notFound);

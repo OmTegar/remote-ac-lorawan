@@ -1,0 +1,13 @@
+<header class="page-header">
+  <div>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="/dashboard">Dashboard</a>
+      <% if (page === 'rooms') { %><span aria-hidden="true">/</span><a href="/rooms">Ruangan</a><% } %>
+      <% if (page === 'device-types') { %><span aria-hidden="true">/</span><a href="/admin/device-types">Tipe perangkat</a><% } %>
+      <% if (typeof breadcrumbCurrent !== 'undefined' && breadcrumbCurrent) { %><span aria-hidden="true">/</span><span aria-current="page"><%= breadcrumbCurrent %></span><% } %>
+    </nav>
+    <h1><%= title %></h1>
+    <% if (typeof subtitle !== 'undefined' && subtitle) { %><p class="page-subtitle"><%= subtitle %></p><% } %>
+  </div>
+  <div class="header-actions"><%- typeof headerActions !== 'undefined' ? headerActions : '' %></div>
+</header>

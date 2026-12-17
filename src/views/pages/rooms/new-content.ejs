@@ -1,0 +1,15 @@
+<%- include('../../partials/page-header', {
+  title: 'Tambah ruangan',
+  page,
+  breadcrumbCurrent: 'Tambah ruangan',
+  subtitle: 'Daftarkan lokasi baru. Informasi telemetri akan tersedia saat data diterima.'
+}) %>
+<section class="panel form-panel">
+  <form class="form-stack" data-create-room>
+    <div class="form-field"><label for="room-code">Kode ruangan</label><input class="field-input" id="room-code" name="code" maxlength="40" placeholder="Contoh: R-305" required></div>
+    <div class="form-field"><label for="room-name">Nama ruangan</label><input class="field-input" id="room-name" name="name" maxlength="120" placeholder="Contoh: Ruang rapat" required></div>
+    <div class="form-field"><label for="room-location">Lantai atau lokasi <span class="muted">(opsional)</span></label><input class="field-input" id="room-location" name="floor_or_location" maxlength="120" placeholder="Contoh: Lantai 3 · Sayap timur"></div>
+    <p class="form-error" data-form-error role="alert"></p>
+    <div class="form-actions"><a class="button button-secondary" href="/rooms">Batal</a><button class="button button-primary" type="submit">Simpan ruangan</button></div>
+  </form>
+</section>

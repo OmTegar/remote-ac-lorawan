@@ -31,6 +31,9 @@ Ganti `DEMO_ADMIN_PASSWORD` dan `DEMO_USER_PASSWORD` sebelum menjalankan seed pa
 ## API utama
 
 - `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- `PATCH /api/auth/profile`, `PATCH /api/auth/password` (login required, CSRF token)
+- `GET /api/users?search=&limit=20&offset=0`, `POST /api/users` (admin)
+- `PATCH /api/users/:userId`, `PATCH /api/users/:userId/password`, `PATCH /api/users/:userId/status` (admin, CSRF token)
 - `GET /api/rooms`, `GET /api/rooms/:id`, `POST /api/rooms` (admin)
 - `POST /api/rooms/:roomId/remotes`, `PATCH /api/rooms/:roomId/remotes/:remoteId/activate`
 - `GET /api/device-types`, `POST /api/device-types` (admin)
@@ -50,8 +53,22 @@ src/middlewares/         Auth, async errors, error handler
 src/routes/              Route auth, ruangan, katalog, remote
 src/services/            Query dan aturan bisnis/transaksi
 src/validators/          Skema Zod dan middleware validasi
-public/                  Frontend responsif statis
+src/routes/pages.js      Route halaman MPA, terpisah dari /api
+src/controllers/pages.js Data rendering halaman via service existing
+src/views/layouts/       Layout EJS
+src/views/partials/      Sidebar, breadcrumb, dan feedback
+src/views/pages/         Login, dashboard, ruangan, detail, administrasi
+public/css/              Design system dan layout responsif
+public/js/shared.js      Fetch API, feedback, dan logout
+public/js/pages/         Interaksi JavaScript per halaman
+public/                  Frontend lama tetap tersedia selama transisi
 ```
+
+Halaman utama menggunakan MPA: `/login`, `/dashboard`, `/rooms`, `/rooms/:id`, `/rooms/new` (admin), dan `/admin/device-types` (admin). Navigasi menggunakan tautan halaman biasa; JavaScript vanilla menangani autentikasi melalui API existing, monitoring dashboard berkala, pencarian, serta tindakan perangkat/admin. Route `/api/*`, Passport, sesi PostgreSQL, service bisnis, controller API, dan skema database tetap digunakan tanpa perubahan. Frontend statis lama belum dihapus dan masih tersedia melalui `/index.html`.
+
+Halaman akun tersedia di `/profile` dan `/admin/users` (khusus admin). Profil hanya dapat mengubah nama, email, dan username milik sendiri. Password untuk login, pembuatan akun, reset, dan penggantian minimal 4 karakter, kombinasi karakter bebas, dan dibatasi maksimum 200 karakter; perubahan password sendiri memverifikasi password saat ini dan menginvalidasi sesi lain. Login tidak mewajibkan kompleksitas karakter. Manajemen pengguna memakai soft-disable (`is_active`) alih-alih penghapusan permanen agar referensi audit tidak hilang. Aksi akun memerlukan token CSRF yang disediakan halaman terautentikasi. Password di-hash dengan bcrypt; hash tidak dikirim ke client. Perubahan akun mencatat event tanpa data sensitif ke log aplikasi; tidak ada tabel audit khusus.
+
+Label remote menunjukkan state yang disimpan di aplikasi; bukan konfirmasi perangkat online atau keberhasilan pengiriman sinyal fisik. Dashboard memperbarui data menggunakan API yang tersedia setiap 60 detik. Telemetri disajikan terpisah sebagai pembacaan terakhir.
 
 Kontrol saat ini menyimpan state perangkat dan log perintah ke database; ia belum mengirim sinyal fisik melalui IR, MQTT, atau LoRaWAN. Integrasikan adapter hardware pada service kontrol sebelum menganggap perintah sebagai eksekusi perangkat. Telemetri yang disediakan seed adalah data demo; ingest sensor produksi perlu menulis `telemetry_logs` dan memperbarui `rooms`.
 

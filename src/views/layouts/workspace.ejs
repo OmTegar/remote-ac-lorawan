@@ -1,0 +1,24 @@
+<%
+  const body = `
+    <div class="app-shell">
+      <button class="sidebar-overlay" type="button" data-sidebar-overlay aria-label="Tutup navigasi" hidden></button>
+      ${include('../partials/sidebar', { user, page })}
+      <main class="main-content">
+        <div class="mobile-toolbar">
+          <a class="brand mobile-brand" href="/dashboard"><span class="brand-mark" aria-hidden="true">R</span><span>RUANG<span class="brand-period">.</span></span></a>
+          <button class="menu-toggle" type="button" data-sidebar-open aria-expanded="false" aria-controls="primary-sidebar" aria-label="Buka navigasi"><span aria-hidden="true">☰</span></button>
+        </div>
+        ${include('../partials/flash')}
+        ${include('../pages/' + pageView)}
+      </main>
+      <dialog class="confirm-dialog" data-logout-dialog aria-labelledby="logout-title">
+        <form method="dialog"><button class="dialog-close" aria-label="Tutup konfirmasi">×</button></form>
+        <p class="eyebrow">KELUAR DARI AKUN</p>
+        <h2 id="logout-title">Yakin ingin logout?</h2>
+        <p class="muted">Anda perlu masuk kembali untuk mengakses konsol.</p>
+        <div class="form-actions"><button class="button button-secondary" type="button" data-logout-cancel>Batal</button><button class="button button-primary" type="button" data-logout-confirm>Logout</button></div>
+      </dialog>
+    </div>
+  `;
+%>
+<%- include('main', { body, title, page, pageScript: typeof pageScript !== 'undefined' ? pageScript : null }) %>

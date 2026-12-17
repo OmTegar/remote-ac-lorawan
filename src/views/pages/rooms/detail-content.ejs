@@ -1,0 +1,149 @@
+<%
+  const ac = room.remotes.find((remote) => remote.remote_category === 'AC' && remote.is_active)
+    || room.remotes.find((remote) => remote.remote_category === 'AC');
+  const projector = room.remotes.find((remote) => remote.remote_category === 'PROJECTOR' && remote.is_active)
+    || room.remotes.find((remote) => remote.remote_category === 'PROJECTOR');
+  const acState = ac ? ac.state : null;
+  const projectorState = projector ? projector.state : null;
+  const acTypes = deviceTypes.filter((type) => type.category === 'AC');
+  const projectorTypes = deviceTypes.filter((type) => type.category === 'PROJECTOR');
+  const history = room.logs || [];
+  const telemetry = [...(room.telemetry || [])].reverse();
+%>
+<%- include('../../partials/page-header', {
+  title: room.name,
+  page,
+  breadcrumbCurrent: room.code,
+  subtitle: room.floor_or_location || 'Lokasi belum diatur'
+}) %>
+
+<div class="room-state-grid" aria-label="Ringkasan ruangan">
+  <article class="panel room-state"><span>SUHU RUANG</span><strong><%= room.room_temp ?? '—' %><% if (room.room_temp !== null) { %> °C<% } %></strong><small>Pembacaan telemetri</small></article>
+  <article class="panel room-state"><span>SETPOINT AC</span><strong data-setpoint-summary><%= room.ac_temp ?? '—' %><% if (room.ac_temp !== null) { %> °C<% } %></strong><small>Nilai tersimpan di aplikasi</small></article>
+  <article class="panel room-state"><span>STATUS PROYEKTOR</span><strong data-projector-summary><%= room.projector_status || 'Belum ada data' %></strong><small>Ringkasan tersimpan di aplikasi</small></article>
+  <article class="panel room-state"><span>TELEMETRI TERAKHIR</span><strong><%= room.last_telemetry_at ? formatDate(room.last_telemetry_at) : 'Belum ada data' %></strong><small>Tidak menyatakan perangkat online</small></article>
+</div>
+
+<div class="notice notice-static" role="note">Kontrol di halaman ini menyimpan perubahan pada aplikasi. Kondisi fisik perangkat tidak dapat dikonfirmasi melalui integrasi yang tersedia.</div>
+
+<div class="device-grid">
+  <section class="panel device-panel" aria-labelledby="ac-title" data-device-panel="AC" data-room-id="<%= room.id %>" data-current-remote-id="<%= ac ? ac.id : '' %>" data-current-state="<%= ac ? JSON.stringify(acState) : '{}' %>">
+    <header class="device-panel-head"><div><h2 id="ac-title">Kontrol AC</h2><p>Status dan perintah AC</p></div><span class="status-label" data-remote-status><%= ac ? (ac.is_active ? 'Remote aktif' : 'Remote tersimpan') : 'Belum terpasang' %></span></header>
+    <div class="device-panel-body">
+      <% if (ac) { %>
+        <div class="device-summary">
+          <div class="device-model"><strong data-remote-label><%= ac.label %></strong><small data-remote-description><%= [ac.type_name, ac.brand_model].filter(Boolean).join(' · ') %></small></div>
+          <select class="field-select" aria-label="Pilih remote AC" data-active-remote data-room-id="<%= room.id %>" data-category="AC">
+            <% room.remotes.filter((remote) => remote.remote_category === 'AC').forEach((remote) => { %>
+              <option value="<%= remote.id %>" data-label="<%= remote.label %>" data-description="<%= [remote.type_name, remote.brand_model].filter(Boolean).join(' · ') %>" <%= remote.id === ac.id ? 'selected' : '' %>><%= remote.label %><%= remote.is_active ? ' · aktif' : '' %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="control-row"><span>Status perintah tersimpan</span><button class="power-toggle <%= acState.power ? 'is-on' : '' %>" type="button" data-control data-remote-id="<%= ac.id %>" data-action="POWER" data-value="<%= !acState.power %>"><%= acState.power ? 'ON tersimpan · Matikan' : 'OFF tersimpan · Nyalakan' %></button></div>
+        <div class="temperature-control">
+          <button type="button" data-control data-remote-id="<%= ac.id %>" data-action="SET_TEMP" data-delta="-1" aria-label="Turunkan setpoint satu derajat" <%= Number(acState.temp) <= 16 ? 'disabled' : '' %>>−</button>
+          <div class="temperature-readout"><strong data-current-temp><%= Number(acState.temp).toFixed(0) %></strong><small>°C</small><span>SETPOINT TERSIMPAN</span></div>
+          <button type="button" data-control data-remote-id="<%= ac.id %>" data-action="SET_TEMP" data-delta="1" aria-label="Naikkan setpoint satu derajat" <%= Number(acState.temp) >= 30 ? 'disabled' : '' %>>+</button>
+        </div>
+        <div class="control-grid">
+          <label class="control-label">Mode
+            <select data-control-select data-remote-id="<%= ac.id %>" data-action="SET_MODE">
+              <% ['COOL', 'DRY', 'FAN', 'AUTO', 'HEAT'].forEach((value) => { %><option value="<%= value %>" <%= acState.mode === value ? 'selected' : '' %>><%= value %></option><% }); %>
+            </select>
+          </label>
+          <label class="control-label">Kecepatan kipas
+            <select data-control-select data-remote-id="<%= ac.id %>" data-action="SET_FAN">
+              <% ['AUTO', 'LOW', 'MED', 'HIGH'].forEach((value) => { %><option value="<%= value %>" <%= acState.fan === value ? 'selected' : '' %>><%= value %></option><% }); %>
+            </select>
+          </label>
+        </div>
+        <div class="control-row"><span>Swing louver</span><input class="switch-control" type="checkbox" data-control-toggle data-remote-id="<%= ac.id %>" data-action="SET_SWING" <%= acState.swing ? 'checked' : '' %> aria-label="Aktifkan swing louver"></div>
+        <div class="control-row"><span>Mode hemat energi</span><input class="switch-control" type="checkbox" data-control-toggle data-remote-id="<%= ac.id %>" data-action="SET_ECO" <%= acState.eco ? 'checked' : '' %> aria-label="Aktifkan mode hemat energi"></div>
+        <form class="inline-control-form" data-control-form data-remote-id="<%= ac.id %>" data-action="SET_TIMER">
+          <label class="control-label">Timer (menit)
+            <input class="field-input" type="number" min="0" max="1440" step="5" value="<%= acState.timer ?? '' %>" placeholder="Kosongkan untuk nonaktif" name="value">
+          </label>
+          <button class="button button-secondary" type="submit">Terapkan</button>
+        </form>
+        <p class="form-help">Setelan ini tersimpan di aplikasi. Pengiriman ke AC fisik belum tersedia.</p>
+      <% } else { %>
+        <div class="empty-state"><h3>Remote AC belum terpasang</h3><p>Tambahkan remote jika tipe perangkatnya tersedia.</p></div>
+      <% } %>
+      <% if (acTypes.length) { %>
+        <form class="add-remote-form" data-add-remote data-category="AC" data-room-id="<%= room.id %>">
+          <div class="form-field"><label for="ac-remote-type">Jenis perangkat</label><select id="ac-remote-type" name="device_type_id" required><% acTypes.forEach((type) => { %><option value="<%= type.id %>"><%= type.type_name %><%= type.brand_model ? ` · ${type.brand_model}` : '' %></option><% }); %></select></div>
+          <div class="form-field"><label for="ac-remote-label">Nama remote</label><input id="ac-remote-label" name="label" maxlength="120" value="Remote AC baru" required></div>
+          <button class="button button-secondary" type="submit">Tambah remote</button>
+        </form>
+      <% } else { %><p class="form-help">Belum ada tipe AC di katalog. Hubungi administrator.</p><% } %>
+    </div>
+  </section>
+
+  <section class="panel device-panel" aria-labelledby="projector-title" data-device-panel="PROJECTOR" data-room-id="<%= room.id %>" data-current-remote-id="<%= projector ? projector.id : '' %>" data-current-state="<%= projector ? JSON.stringify(projectorState) : '{}' %>">
+    <header class="device-panel-head"><div><h2 id="projector-title">Kontrol proyektor</h2><p>Status perintah tersimpan di aplikasi</p></div><span class="status-label" data-remote-status><%= projector ? (projector.is_active ? 'Remote aktif' : 'Remote tersimpan') : 'Belum terpasang' %></span></header>
+    <div class="device-panel-body">
+      <% if (projector) { %>
+        <div class="device-summary">
+          <div class="device-model"><strong data-remote-label><%= projector.label %></strong><small data-remote-description><%= [projector.type_name, projector.brand_model].filter(Boolean).join(' · ') %></small></div>
+          <select class="field-select" aria-label="Pilih remote proyektor" data-active-remote data-room-id="<%= room.id %>" data-category="PROJECTOR">
+            <% room.remotes.filter((remote) => remote.remote_category === 'PROJECTOR').forEach((remote) => { %>
+              <option value="<%= remote.id %>" data-label="<%= remote.label %>" data-description="<%= [remote.type_name, remote.brand_model].filter(Boolean).join(' · ') %>" <%= remote.id === projector.id ? 'selected' : '' %>><%= remote.label %><%= remote.is_active ? ' · aktif' : '' %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="control-row"><span>Status perintah tersimpan</span><button class="power-toggle <%= projectorState.power ? 'is-on' : '' %>" type="button" data-control data-remote-id="<%= projector.id %>" data-action="POWER" data-value="<%= !projectorState.power %>"><%= projectorState.power ? 'ON tersimpan · Matikan' : 'OFF tersimpan · Nyalakan' %></button></div>
+        <div class="projector-action-row">
+          <button class="button button-secondary" type="button" data-control data-remote-id="<%= projector.id %>" data-action="BLANK" data-value="<%= !projectorState.blank %>"><%= projectorState.blank ? 'Pulihkan gambar' : 'Blank layar' %></button>
+          <button class="button button-secondary" type="button" data-control data-remote-id="<%= projector.id %>" data-action="MUTE" data-value="<%= !projectorState.muted %>"><%= projectorState.muted ? 'Nyalakan suara' : 'Matikan suara' %></button>
+        </div>
+        <div class="control-grid">
+          <label class="control-label">Sumber input
+            <select data-control-select data-remote-id="<%= projector.id %>" data-action="SET_INPUT"><% ['HDMI 1', 'HDMI 2', 'VGA', 'USB-C', 'WIRELESS'].forEach((value) => { %><option <%= projectorState.input === value ? 'selected' : '' %>><%= value %></option><% }); %></select>
+          </label>
+          <label class="control-label">Rasio gambar
+            <select data-control-select data-remote-id="<%= projector.id %>" data-action="SET_ASPECT"><% ['16:9', '4:3', 'AUTO'].forEach((value) => { %><option <%= projectorState.aspect === value ? 'selected' : '' %>><%= value %></option><% }); %></select>
+          </label>
+        </div>
+        <div class="volume-control"><span>Volume</span><strong data-current-volume><%= projectorState.muted ? 'Mute' : projectorState.volume %></strong>
+          <button type="button" data-control data-remote-id="<%= projector.id %>" data-action="SET_VOLUME" data-delta="-1" aria-label="Turunkan volume">−</button>
+          <button type="button" data-control data-remote-id="<%= projector.id %>" data-action="SET_VOLUME" data-delta="1" aria-label="Naikkan volume">+</button>
+        </div>
+        <div class="control-grid">
+          <label class="control-label">Keystone (-50 sampai 50)<input type="number" min="-50" max="50" value="<%= projectorState.keystone %>" data-control-input data-remote-id="<%= projector.id %>" data-action="ADJUST_KEYSTONE"></label>
+          <label class="control-label">Focus (-100 sampai 100)<input type="number" min="-100" max="100" value="<%= projectorState.focus %>" data-control-input data-remote-id="<%= projector.id %>" data-action="ADJUST_FOCUS"></label>
+        </div>
+        <div class="control-row"><span>Freeze gambar</span><input class="switch-control" type="checkbox" data-control-toggle data-remote-id="<%= projector.id %>" data-action="FREEZE" <%= projectorState.frozen ? 'checked' : '' %> aria-label="Freeze gambar"></div>
+        <p class="form-help">Tidak ada konfirmasi kondisi fisik proyektor.</p>
+      <% } else { %>
+        <div class="empty-state"><h3>Remote proyektor belum terpasang</h3><p>Tambahkan remote jika tipe perangkatnya tersedia.</p></div>
+      <% } %>
+      <% if (projectorTypes.length) { %>
+        <form class="add-remote-form" data-add-remote data-category="PROJECTOR" data-room-id="<%= room.id %>">
+          <div class="form-field"><label for="projector-remote-type">Jenis perangkat</label><select id="projector-remote-type" name="device_type_id" required><% projectorTypes.forEach((type) => { %><option value="<%= type.id %>"><%= type.type_name %><%= type.brand_model ? ` · ${type.brand_model}` : '' %></option><% }); %></select></div>
+          <div class="form-field"><label for="projector-remote-label">Nama remote</label><input id="projector-remote-label" name="label" maxlength="120" value="Remote proyektor baru" required></div>
+          <button class="button button-secondary" type="submit">Tambah remote</button>
+        </form>
+      <% } else { %><p class="form-help">Belum ada tipe proyektor di katalog. Hubungi administrator.</p><% } %>
+    </div>
+  </section>
+</div>
+
+<div class="activity-layout">
+  <section class="panel">
+    <header class="panel-heading"><h2 class="section-title">Aktivitas kontrol</h2><span class="muted"><%= history.length %> terbaru</span></header>
+    <div class="device-panel-body" data-activity-content aria-live="polite" aria-relevant="additions text">
+      <% if (history.length) { %><div class="history-list">
+        <% history.forEach((log) => { %><div class="history-item"><span><strong><%= log.action.replaceAll('_', ' ') %></strong><br><%= log.remote_label || room.name %> · <%= log.user_name || 'Sistem' %></span><time><%= formatDate(log.created_at) %></time></div><% }); %>
+      </div><% } else { %><p class="muted">Belum ada aktivitas kontrol yang tercatat.</p><% } %>
+    </div>
+  </section>
+  <section class="panel">
+    <header class="panel-heading"><h2 class="section-title">Riwayat telemetri</h2><span class="muted">Suhu · °C</span></header>
+    <div class="device-panel-body">
+      <% if (telemetry.length) { %><div class="telemetry-list">
+        <% telemetry.forEach((reading) => { %><div class="telemetry-item"><span><%= formatDate(reading.recorded_at) %></span><strong><%= reading.room_temp ?? '—' %> °C</strong></div><% }); %>
+      </div><% } else { %><p class="muted">Belum ada pembacaan telemetri.</p><% } %>
+    </div>
+  </section>
+</div>
+<footer class="page-footer"><a href="/rooms">← Kembali ke daftar ruangan</a><span>Informasi aktual mengikuti waktu data terakhir yang diterima.</span></footer>
