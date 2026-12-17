@@ -4,3 +4,4 @@ coverage/
 *.log
 .vercel
 .env*
+IOT/ESP32/firmware/projector_sensor/config.h

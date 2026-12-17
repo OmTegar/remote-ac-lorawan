@@ -70,7 +70,9 @@ Halaman akun tersedia di `/profile` dan `/admin/users` (khusus admin). Profil ha
 
 Label remote menunjukkan state yang disimpan di aplikasi; bukan konfirmasi perangkat online atau keberhasilan pengiriman sinyal fisik. Dashboard memperbarui data menggunakan API yang tersedia setiap 60 detik. Telemetri disajikan terpisah sebagai pembacaan terakhir.
 
-Kontrol saat ini menyimpan state perangkat dan log perintah ke database; ia belum mengirim sinyal fisik melalui IR, MQTT, atau LoRaWAN. Integrasikan adapter hardware pada service kontrol sebelum menganggap perintah sebagai eksekusi perangkat. Telemetri yang disediakan seed adalah data demo; ingest sensor produksi perlu menulis `telemetry_logs` dan memperbarui `rooms`.
+Kontrol saat ini menyimpan state perangkat dan log perintah ke database; ia belum mengirim sinyal fisik melalui IR, MQTT, atau LoRaWAN. Integrasikan adapter hardware pada service kontrol sebelum menganggap perintah sebagai eksekusi perangkat. Telemetri yang disediakan seed adalah data demo; ingest sensor produksi belum tersedia. Skema telemetry saat ini tidak memuat status deteksi cahaya proyeksi, dan `projector_status` tidak boleh dianggap sebagai hasil sensor tersebut.
+
+Rancangan deteksi cahaya proyeksi dua sensor, matriks pengujian, kalibrasi, dan kandidat hardware didokumentasikan di [storytelling sistem](storytelling/deteksi-cahaya-proyeksi.md) dan [rancangan teknis IOT](IOT/deteksi-cahaya-proyeksi.md). Prototype firmware ESP32 tersedia di [dokumentasi IOT](IOT/README.md); belum dibuild atau divalidasi secara fisik, dan belum ada integrasi LoRaWAN/TTS.
 
 ## Profiling performa kontrol
 

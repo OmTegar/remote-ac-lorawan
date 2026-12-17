@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant A as Sensor A
+  participant B as Sensor B
+  participant E as ESP32 prototype
+  participant G as Gateway (planned)
+  participant T as TTS (planned)
+  participant R as RUANG backend (not integrated)
+  A->>E: screen lux + validity
+  B->>E: ambient lux + validity
+  E->>E: median, residual, hysteresis, persistence
+  E-->>G: status/health/heartbeat uplink (planned)
+  G-->>T: forward LoRaWAN packet (planned)
+  T-->>R: authenticated integration (planned)
+  R->>R: validate, map identity, dedupe, freshness (planned)

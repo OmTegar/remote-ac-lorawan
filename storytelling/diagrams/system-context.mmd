@@ -1,0 +1,7 @@
+flowchart LR
+  Operator[Operator] --> Web[RUANG Web]
+  Web --> Backend[RUANG Backend]
+  Backend --> DB[(RUANG PostgreSQL)]
+  ESP[ESP32 light sensor prototype] -. planned .-> Gateway[LoRaWAN gateway]
+  Gateway -. planned .-> TTS[The Things Stack]
+  TTS -. planned authenticated telemetry .-> Backend
