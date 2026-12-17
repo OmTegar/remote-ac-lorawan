@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const ejs = require('ejs');
+const { describeActivity } = require('../src/utils/activity');
 
 const views = path.resolve(__dirname, '../src/views');
 const user = { name: 'Test Operator', usertype: 'user' };
@@ -95,7 +96,8 @@ test('room detail preserves AC, projector, timer, telemetry, and activity contro
     user,
     room,
     deviceTypes,
-    formatDate: (value) => value ? '17 Des 2026' : 'Belum ada data'
+    formatDate: (value) => value ? '17 Des 2026' : 'Belum ada data',
+    describeActivity
   });
   for (const action of [
     'POWER', 'SET_TEMP', 'SET_MODE', 'SET_FAN', 'SET_SWING', 'SET_ECO', 'SET_TIMER',
@@ -105,6 +107,11 @@ test('room detail preserves AC, projector, timer, telemetry, and activity contro
     assert.ok(html.includes(action), `Missing preserved control ${action}`);
   }
   assert.match(html, /Aktivitas kontrol/);
+  assert.match(html, /history-device/);
+  assert.match(html, /history-description/);
+  assert.match(html, /history-meta/);
+  assert.match(html, /Pengaturan daya diperbarui/);
+  assert.match(html, /Operator/);
   assert.match(html, /Riwayat telemetri/);
   assert.match(html, /kondisi fisik perangkat tidak dapat dikonfirmasi/i);
 });
@@ -117,7 +124,8 @@ test('room controls are stateful, update activity without reloading, and preserv
       user,
       room,
       deviceTypes,
-      formatDate: (value) => value ? '17 Des 2026' : 'Belum ada data'
+      formatDate: (value) => value ? '17 Des 2026' : 'Belum ada data',
+      describeActivity
     }),
     fs.readFile(path.resolve(__dirname, '../public/js/pages/room-detail.js'), 'utf8'),
     fs.readFile(path.resolve(__dirname, '../public/js/shared.js'), 'utf8')

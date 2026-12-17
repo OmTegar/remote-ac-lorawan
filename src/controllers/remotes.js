@@ -1,5 +1,6 @@
 const service = require('../services/remotes');
 const performance = require('../utils/performance');
+const { describeActivity } = require('../utils/activity');
 
 async function add(req, res) {
   const { device_type_id: typeId, label } = req.validated.body;
@@ -23,13 +24,18 @@ async function control(req, res) {
   }
   res.json({
     remote: result.remote,
-    activity: {
+    activity: result.activity ? {
       ...result.activity,
       remote_id: result.remote.id,
       remote_label: result.remote.label,
+      remote_category: result.remote.remote_category,
       user_id: req.user.id,
-      user_name: req.user.name
-    }
+      user_name: req.user.name,
+      description: describeActivity({
+        ...result.activity,
+        remote_category: result.remote.remote_category
+      })
+    } : null
   });
 }
 
