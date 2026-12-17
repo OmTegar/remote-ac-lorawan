@@ -15,6 +15,7 @@ const remoteRoutes = require('./routes/remotes');
 const userRoutes = require('./routes/users');
 const pageRoutes = require('./routes/pages');
 const { notFound, errorHandler } = require('./middlewares/errors');
+const performance = require('./utils/performance');
 
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
   throw new Error('SESSION_SECRET must contain at least 32 characters.');
@@ -38,20 +39,23 @@ app.use(helmet({
   }
 }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+app.use(performance.requestTiming(pool));
 app.use(express.json({ limit: '100kb' }));
-app.use(session({
+const sessionMiddleware = session({
   name: 'remote.sid',
   store: new PgSession({ pool, tableName: 'session', createTableIfMissing: false }),
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, secure: secureCookie, sameSite: 'lax', maxAge: 8 * 60 * 60 * 1000 }
-}));
+});
+app.use(performance.timedMiddleware('session', sessionMiddleware));
 configurePassport(passport);
-app.use(passport.initialize());
-app.use(passport.session());
+app.use(performance.timedMiddleware('passport.initialize', passport.initialize()));
+app.use(performance.timedMiddleware('passport.session', passport.session()));
 app.use((req, res, next) => {
   res.locals.csrfToken = req.session?.csrfToken || null;
+  res.locals.performanceLogging = performance.isEnabled();
   next();
 });
 

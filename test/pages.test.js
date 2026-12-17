@@ -137,7 +137,13 @@ test('room controls are stateful, update activity without reloading, and preserv
   assert.match(script, /requestApi\(`\/api\/remotes\//);
   assert.match(script, /requestApi\([\s\S]*\/activate/);
   assert.match(script, /requestApi\([\s\S]*\/remotes`/);
-  assert.match(script, /refreshActivity/);
+  assert.match(script, /appendActivity\(result\.activity\)/);
+  const saveControl = script.slice(script.indexOf('function saveControl'), script.indexOf('function getIntentValue'));
+  assert.doesNotMatch(saveControl, /fetchRoomDocument|refreshActivity|GET/);
+  assert.match(script, /function updateControlValues\(panel, state, action = null\)/);
+  assert.match(saveControl, /applyRemote\(panel, result\.remote, action\)/);
+  assert.match(script, /updateControlValues\(panel, getRemoteState\(panel\), action\)/);
+  assert.match(script, /const controlQueues = new WeakMap\(\)/);
   assert.match(script, /setPanelBusy/);
   assert.doesNotMatch(script, /window\.location\.reload/);
   assert.match(script, /window\.location\.assign\('\/login\?notice=session-expired'\)/);
