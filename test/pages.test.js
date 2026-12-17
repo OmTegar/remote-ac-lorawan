@@ -20,6 +20,7 @@ const room = {
   remotes: [
     {
       id: 31,
+      device_type_id: 1,
       remote_category: 'AC',
       is_active: true,
       label: 'AC utama',
@@ -29,6 +30,7 @@ const room = {
     },
     {
       id: 32,
+      device_type_id: 2,
       remote_category: 'PROJECTOR',
       is_active: true,
       label: 'Proyektor utama',
@@ -52,7 +54,9 @@ const room = {
 };
 const deviceTypes = [
   { id: 1, category: 'AC', type_name: 'Split', brand_model: 'Model A' },
-  { id: 2, category: 'PROJECTOR', type_name: 'Standard', brand_model: 'Model B' }
+  { id: 2, category: 'PROJECTOR', type_name: 'Standard', brand_model: 'Model B' },
+  { id: 3, category: 'AC', type_name: 'Cassette', brand_model: 'Model C' },
+  { id: 4, category: 'PROJECTOR', type_name: 'Short Throw', brand_model: 'Model D' }
 ];
 
 function render(view, locals) {
@@ -89,7 +93,7 @@ test('dashboard and room list render database-provided room information', async 
   assert.match(list, /R-012/);
 });
 
-test('room detail preserves AC, projector, timer, telemetry, and activity controls', async () => {
+test('room detail preserves AC controls and exposes only projector ON/OFF actions', async () => {
   const html = await render('pages/rooms/detail.ejs', {
     title: room.name,
     page: 'rooms',
@@ -101,11 +105,19 @@ test('room detail preserves AC, projector, timer, telemetry, and activity contro
   });
   for (const action of [
     'POWER', 'SET_TEMP', 'SET_MODE', 'SET_FAN', 'SET_SWING', 'SET_ECO', 'SET_TIMER',
-    'SET_INPUT', 'SET_ASPECT', 'SET_VOLUME', 'MUTE', 'BLANK', 'FREEZE',
-    'ADJUST_KEYSTONE', 'ADJUST_FOCUS'
   ]) {
-    assert.ok(html.includes(action), `Missing preserved control ${action}`);
+    assert.ok(html.includes(`data-action="${action}"`), `Missing preserved AC control ${action}`);
   }
+  assert.match(html, /data-projector-power="ON"[^>]*>Nyalakan/);
+  assert.match(html, /data-projector-power="OFF"[^>]*>Matikan/);
+  assert.match(html, /Model remote yang sedang digunakan/);
+  assert.match(html, /Model A · Split · sedang digunakan/);
+  assert.match(html, /Model C · Cassette/);
+  assert.match(html, /Model B · Standard · sedang digunakan/);
+  assert.match(html, /Model D · Short Throw/);
+  assert.equal((html.match(/data-remote-replacement/g) || []).length, 2);
+  assert.doesNotMatch(html, /data-action="(?:SET_INPUT|SET_ASPECT|SET_VOLUME|MUTE|BLANK|FREEZE|ADJUST_KEYSTONE|ADJUST_FOCUS)"/);
+  assert.doesNotMatch(html, /data-add-remote|Tambah remote/);
   assert.match(html, /Aktivitas kontrol/);
   assert.match(html, /history-device/);
   assert.match(html, /history-description/);
@@ -116,8 +128,8 @@ test('room detail preserves AC, projector, timer, telemetry, and activity contro
   assert.match(html, /kondisi fisik perangkat tidak dapat dikonfirmasi/i);
 });
 
-test('room controls are stateful, update activity without reloading, and preserve separate device panels', async () => {
-  const [html, script, shared] = await Promise.all([
+test('room controls update locally, preserve AC controls, and use category-checked remote replacement', async () => {
+  const [html, script, shared, legacyScript] = await Promise.all([
     render('pages/rooms/detail.ejs', {
       title: room.name,
       page: 'rooms',
@@ -128,7 +140,8 @@ test('room controls are stateful, update activity without reloading, and preserv
       describeActivity
     }),
     fs.readFile(path.resolve(__dirname, '../public/js/pages/room-detail.js'), 'utf8'),
-    fs.readFile(path.resolve(__dirname, '../public/js/shared.js'), 'utf8')
+    fs.readFile(path.resolve(__dirname, '../public/js/shared.js'), 'utf8'),
+    fs.readFile(path.resolve(__dirname, '../public/app.js'), 'utf8')
   ]);
   assert.match(html, /data-device-panel="AC"[^>]*data-current-state=/);
   assert.match(html, /data-device-panel="PROJECTOR"[^>]*data-current-state=/);
@@ -136,15 +149,21 @@ test('room controls are stateful, update activity without reloading, and preserv
   assert.match(html, /data-setpoint-summary/);
   assert.match(html, /data-projector-summary/);
   for (const action of [
-    'POWER', 'SET_TEMP', 'SET_MODE', 'SET_FAN', 'SET_SWING', 'SET_ECO', 'SET_TIMER',
-    'SET_INPUT', 'SET_ASPECT', 'SET_VOLUME', 'MUTE', 'BLANK', 'FREEZE',
-    'ADJUST_KEYSTONE', 'ADJUST_FOCUS'
+    'POWER', 'SET_TEMP', 'SET_MODE', 'SET_FAN', 'SET_SWING', 'SET_ECO', 'SET_TIMER'
   ]) {
-    assert.ok(script.includes(`'${action}'`) || html.includes(`data-action="${action}"`), `Missing AJAX handling or markup for ${action}`);
+    assert.ok(html.includes(`data-action="${action}"`), `Missing preserved AC action ${action}`);
   }
   assert.match(script, /requestApi\(`\/api\/remotes\//);
-  assert.match(script, /requestApi\([\s\S]*\/activate/);
-  assert.match(script, /requestApi\([\s\S]*\/remotes`/);
+  assert.match(script, /\/remotes\/replace/);
+  assert.match(script, /body: JSON\.stringify\(\{ category: panel\.dataset\.devicePanel, device_type_id: deviceTypeId \}\)/);
+  assert.match(script, /data-remote-replacement/);
+  assert.doesNotMatch(script, /data-add-remote|\/api\/rooms\/[\s\S]*\/remotes`/);
+  assert.doesNotMatch(script, /(?:SET_INPUT|SET_ASPECT|SET_VOLUME|MUTE|BLANK|FREEZE|ADJUST_KEYSTONE|ADJUST_FOCUS)/);
+  assert.doesNotMatch(legacyScript, /(?:SET_INPUT|SET_ASPECT|SET_VOLUME|MUTE|BLANK|FREEZE|ADJUST_KEYSTONE|ADJUST_FOCUS)|data-add-remote/);
+  assert.match(legacyScript, /data-action="POWER" data-value="true"/);
+  assert.match(legacyScript, /data-action="POWER" data-value="false"/);
+  assert.match(legacyScript, /\/remotes\/replace/);
+  assert.match(legacyScript, /data-remote-replacement/);
   assert.match(script, /appendActivity\(result\.activity\)/);
   const saveControl = script.slice(script.indexOf('function saveControl'), script.indexOf('function getIntentValue'));
   assert.doesNotMatch(saveControl, /fetchRoomDocument|refreshActivity|GET/);
@@ -154,9 +173,28 @@ test('room controls are stateful, update activity without reloading, and preserv
   assert.match(script, /const controlQueues = new WeakMap\(\)/);
   assert.match(script, /setPanelBusy/);
   assert.doesNotMatch(script, /window\.location\.reload/);
-  assert.match(script, /window\.location\.assign\('\/login\?notice=session-expired'\)/);
   assert.match(shared, /response\.status === 401[\s\S]*session-expired/);
+  assert.match(shared, /window\.location\.assign\('\/login\?notice=session-expired'\)/);
   assert.match(shared, /data-toast-close/);
+});
+
+test('rooms without configured remotes can choose a model from the catalog', async () => {
+  const incompleteRoom = { ...room, remotes: [room.remotes[0]] };
+  const html = await render('pages/rooms/detail.ejs', {
+    title: incompleteRoom.name,
+    page: 'rooms',
+    user,
+    room: incompleteRoom,
+    deviceTypes,
+    formatDate: (value) => value ? '17 Des 2026' : 'Belum ada data',
+    describeActivity
+  });
+  assert.match(html, /Remote proyektor belum dipilih/);
+  assert.match(html, /Model D · Short Throw/);
+  assert.match(html, /Pilih model dari katalog/);
+  assert.match(html, /data-device-panel="PROJECTOR"[^>]*data-remote-active="false"/);
+  assert.match(html, /data-projector-power="ON"[^>]*disabled/);
+  assert.doesNotMatch(html, /data-add-remote|Tambah remote/);
 });
 
 test('admin views render existing room and device-type actions', async () => {

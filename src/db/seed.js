@@ -1,6 +1,7 @@
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
+const { ensureRoomRemote } = require('./seedRemotes');
 
 const adminPassword = process.env.DEMO_ADMIN_PASSWORD;
 const userPassword = process.env.DEMO_USER_PASSWORD;
@@ -27,7 +28,11 @@ const deviceTypes = [
 
 const stateFor = (category, room) => category === 'AC'
   ? { power: true, temp: room.acTemp, mode: 'COOL', fan: 'AUTO', swing: true, eco: false, timer: null }
-  : { power: room.projector === 'ON', input: 'HDMI 1', volume: 18, muted: false, blank: false, frozen: false, aspect: '16:9', keystone: 0, focus: 0 };
+  : { power: room.projector === 'ON' };
+
+function parseRemoteState(remote) {
+  return typeof remote.state === 'string' ? JSON.parse(remote.state) : remote.state;
+}
 
 async function run() {
   const client = await pool.connect();
@@ -75,18 +80,37 @@ async function run() {
       const roomId = rows[0].id;
       const acType = deviceTypes[roomIndex % 4];
       const projectorType = deviceTypes[4 + (roomIndex % 4)];
+      const selectedRemotes = [];
       for (const [type, category, label] of [[acType, 'AC', 'Remote AC Utama'], [projectorType, 'PROJECTOR', 'Remote Proyektor Utama']]) {
         const typeId = typeIds[`${category}:${type.type_name}`];
-        const state = stateFor(category, room);
-        const existing = await client.query('SELECT id FROM remotes WHERE room_id = $1 AND label = $2', [roomId, label]);
-        if (existing.rows[0]) {
-          await client.query('UPDATE remotes SET device_type_id = $1, remote_category = $2, is_active = TRUE, state = $3 WHERE id = $4', [typeId, category, JSON.stringify(state), existing.rows[0].id]);
-        } else {
-          await client.query('UPDATE remotes SET is_active = FALSE WHERE room_id = $1 AND remote_category = $2', [roomId, category]);
-          await client.query(`INSERT INTO remotes (room_id, device_type_id, remote_category, label, is_active, state, created_by)
-            VALUES ($1, $2, $3, $4, TRUE, $5, $6)`, [roomId, typeId, category, label, JSON.stringify(state), userIds.admin]);
-        }
+        selectedRemotes.push(await ensureRoomRemote(client, {
+          roomId,
+          deviceTypeId: typeId,
+          category,
+          label,
+          state: stateFor(category, room),
+          userId: userIds.admin
+        }));
       }
+      const activeAc = selectedRemotes.find((remote) => remote.remote_category === 'AC');
+      const activeProjector = selectedRemotes.find((remote) => remote.remote_category === 'PROJECTOR');
+      const activeAcTemperature = Number(parseRemoteState(activeAc)?.temp);
+      const activeProjectorPower = parseRemoteState(activeProjector)?.power;
+      const summaryTemperature = Number.isFinite(activeAcTemperature)
+        && activeAcTemperature >= 16
+        && activeAcTemperature <= 30
+        ? activeAcTemperature
+        : null;
+      const summaryProjectorStatus = typeof activeProjectorPower === 'boolean'
+        ? activeProjectorPower ? 'ON' : 'OFF'
+        : null;
+      await client.query(
+        `UPDATE rooms
+         SET ac_temp = COALESCE($2, ac_temp),
+             projector_status = COALESCE($3, projector_status)
+         WHERE id = $1`,
+        [roomId, summaryTemperature, summaryProjectorStatus]
+      );
       const telemetryExists = await client.query('SELECT 1 FROM telemetry_logs WHERE room_id = $1 LIMIT 1', [roomId]);
       if (!telemetryExists.rowCount) {
         for (const offset of [60, 30, 0]) {

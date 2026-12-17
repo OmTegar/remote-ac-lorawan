@@ -99,9 +99,8 @@ function describeActivity(activity) {
     const device = category === 'PROJECTOR'
       ? 'Proyektor'
       : category === 'AC' ? 'AC' : 'daya';
-    const restoredDisplay = category === 'PROJECTOR'
-      && payload.changes?.some((change) => change.field === 'blank' && change.old_value === true && change.new_value === false);
-    return `Status ${device} tersimpan: ${newValue ? 'menyala' : 'mati'}${restoredDisplay ? '; tampilan dipulihkan' : ''}`;
+    const storedInApp = category === 'PROJECTOR' ? ' tersimpan di aplikasi' : ' tersimpan';
+    return `Status ${device}${storedInApp}: ${newValue ? 'menyala' : 'mati'}`;
   }
   if (action === 'SET_TEMP' && hasValues) {
     return changed

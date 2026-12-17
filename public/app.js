@@ -137,35 +137,27 @@ async function openRoom(roomId) {
   } catch (error) { toast(error.message, true); }
 }
 
-function deviceTypesFor(category) {
-  return state.deviceTypes.filter((type) => type.category === category);
-}
-
 function activeRemote(room, category) {
-  return room.remotes.find((remote) => remote.remote_category === category && remote.is_active)
-    || room.remotes.find((remote) => remote.remote_category === category);
+  return room.remotes.find((remote) => remote.remote_category === category && remote.is_active);
 }
 
-function remoteOptions(room, category, selectedId) {
-  const remotes = room.remotes.filter((remote) => remote.remote_category === category);
-  if (!remotes.length) return '<option value="">Belum terpasang</option>';
-  return remotes.map((remote) => `<option value="${remote.id}" ${remote.id === selectedId ? 'selected' : ''}>${escapeHtml(remote.label)}${remote.is_active ? ' · aktif' : ''}</option>`).join('');
-}
-
-function addRemoteForm(room, category) {
-  const choices = deviceTypesFor(category);
-  if (!choices.length) return '<p class="muted">Belum ada tipe perangkat. Hubungi admin untuk menambahkannya.</p>';
-  const options = choices.map((type) => `<option value="${type.id}">${escapeHtml(type.type_name)}${type.brand_model ? ` · ${escapeHtml(type.brand_model)}` : ''}</option>`).join('');
-  return `<form class="add-remote" data-add-remote="${category}"><select name="device_type_id" aria-label="Tipe remote">${options}</select><input name="label" maxlength="120" placeholder="Nama remote" value="Remote ${category === 'AC' ? 'AC' : 'Proyektor'} Baru" aria-label="Nama remote"><button type="submit" title="Tambahkan remote" aria-label="Tambahkan remote">＋</button></form>`;
+function remoteTypeOptions(category, selectedTypeId) {
+  const types = state.deviceTypes.filter((type) => type.category === category);
+  const prompt = `<option value="">${selectedTypeId ? 'Pilih model remote' : 'Pilih model untuk ruangan ini'}</option>`;
+  return `${prompt}${types.map((type) => {
+    const typeLabel = [type.brand_model, type.type_name].filter(Boolean).join(' · ');
+    const selected = String(type.id) === String(selectedTypeId);
+    return `<option value="${type.id}" ${selected ? 'selected' : ''}>${escapeHtml(typeLabel)}${selected ? ' · sedang digunakan' : ''}</option>`;
+  }).join('')}`;
 }
 
 function renderRoomDetail(room) {
   const ac = activeRemote(room, 'AC');
   const projector = activeRemote(room, 'PROJECTOR');
   const acState = ac?.state || { power: false, temp: Number(room.ac_temp) || 22, mode: 'COOL', fan: 'AUTO', swing: false, eco: false, timer: null };
-  const projectorState = projector?.state || { power: false, input: 'HDMI 1', volume: 0, muted: false, blank: false, frozen: false, aspect: '16:9', keystone: 0, focus: 0 };
+  const projectorState = projector?.state || { power: false };
   const status = room.projector_status || 'OFF';
-  const history = room.logs.length ? room.logs.map((log) => `<div class="history-item"><span><strong>${escapeHtml(log.action.replaceAll('_', ' '))}</strong> · ${escapeHtml(log.remote_label || room.name)} · ${escapeHtml(log.user_name || 'Sistem')}</span><time>${escapeHtml(formatDate(log.created_at))}</time></div>`).join('') : '<div class="history-item">Belum ada aktivitas kontrol.</div>';
+  const history = room.logs.length ? room.logs.map((log) => `<div class="history-item"><span><strong>${escapeHtml(log.action.replaceAll('_', ' '))}</strong> | ${escapeHtml(log.remote_label || room.name)} | ${escapeHtml(log.user_name || 'Sistem')}</span><time>${escapeHtml(formatDate(log.created_at))}</time></div>`).join('') : '<div class="history-item">Belum ada aktivitas kontrol.</div>';
   const telemetry = [...room.telemetry].reverse();
   const values = telemetry.map((item) => Number(item.room_temp)).filter(Number.isFinite);
   const min = Math.min(16, ...values);
@@ -173,55 +165,52 @@ function renderRoomDetail(room) {
   const bars = telemetry.map((item) => {
     const value = Number(item.room_temp);
     const height = Number.isFinite(value) ? Math.max(12, Math.min(100, ((value - min) / (max - min || 1)) * 100)) : 12;
-    return `<i class="spark-bar" title="${value.toFixed(1)}°C · ${escapeHtml(formatDate(item.recorded_at))}" style="height:${height}%"></i>`;
+    return `<i class="spark-bar" title="${value.toFixed(1)} C - ${escapeHtml(formatDate(item.recorded_at))}" style="height:${height}%"></i>`;
   }).join('');
   const connected = room.last_telemetry_at && Date.now() - new Date(room.last_telemetry_at).getTime() < 15 * 60 * 1000;
   $('#room-detail-content').innerHTML = `
     <header class="detail-head"><p class="eyebrow">RUANGAN / ${escapeHtml(room.code)}</p><div class="detail-title-line"><div><h2 id="detail-title">${escapeHtml(room.name)}</h2><div class="detail-location">${escapeHtml(room.floor_or_location || 'Lokasi belum diatur')}</div></div><span class="detail-status"><i class="state-indicator ${connected ? 'on' : ''}"></i>${connected ? 'SENSOR TERHUBUNG' : 'DATA TERAKHIR'}</span></div>
-      <div class="detail-metrics"><div class="detail-metric"><label>SUHU RUANG</label><strong>${room.room_temp ?? '—'}<small>°C</small></strong></div><div class="detail-metric"><label>SETPOINT AC</label><strong>${room.ac_temp ?? '—'}<small>°C</small></strong></div><div class="detail-metric"><label>PROYEKTOR</label><strong>${escapeHtml(status.replaceAll('_', ' '))}</strong></div><div class="detail-metric"><label>PEMBARUAN</label><strong>${escapeHtml(telemetryLabel(room.last_telemetry_at))}</strong></div></div></header>
+      <div class="detail-metrics"><div class="detail-metric"><label>SUHU RUANG</label><strong>${room.room_temp ?? '-'}<small>&deg;C</small></strong></div><div class="detail-metric"><label>SETPOINT AC</label><strong>${room.ac_temp ?? '-'}<small>&deg;C</small></strong></div><div class="detail-metric"><label>PROYEKTOR</label><strong>${escapeHtml(status.replaceAll('_', ' '))}</strong><small>Status tersimpan di aplikasi</small></div><div class="detail-metric"><label>PEMBARUAN</label><strong>${escapeHtml(telemetryLabel(room.last_telemetry_at))}</strong></div></div></header>
     <div class="detail-body"><div class="remote-panels">
-      <section class="remote-panel" aria-label="Kontrol remote AC"><div class="panel-top"><div><span class="panel-kicker">01 / CLIMATE</span><h3>Remote AC</h3></div><select class="remote-select" data-active-select="AC" aria-label="Pilih remote AC">${remoteOptions(room, 'AC', ac?.id)}</select></div>
-        ${ac ? `<div class="remote-device"><div class="device-profile">${escapeHtml(ac.type_name)}<small>${escapeHtml(ac.brand_model || ac.label)} · ${escapeHtml(ac.label)}</small></div><button class="power-button ${acState.power ? 'is-on' : ''}" data-control="${ac.id}" data-action="POWER" data-value="${!acState.power}" type="button"><i class="power-light"></i>${acState.power ? 'MENYALA' : 'MATI'}</button></div>
-        <div class="temperature-control"><button class="round-control" data-control="${ac.id}" data-action="SET_TEMP" data-value="${Number(acState.temp) - 1}" type="button" aria-label="Turunkan suhu">−</button><div class="temperature-readout"><strong>${Number(acState.temp).toFixed(0)}</strong><small>°C</small><span>SETPOINT</span></div><button class="round-control" data-control="${ac.id}" data-action="SET_TEMP" data-value="${Number(acState.temp) + 1}" type="button" aria-label="Naikkan suhu">＋</button></div>
+      <section class="remote-panel" aria-label="Kontrol remote AC"><div class="panel-top"><div><span class="panel-kicker">01 / CLIMATE</span><h3>Remote AC</h3><span class="device-profile">${ac ? escapeHtml(ac.brand_model || ac.type_name) : 'Belum dipilih'}<small>${ac ? `${escapeHtml(ac.type_name)} · ${escapeHtml(ac.label)}` : 'Pilih model dari katalog'}</small></span></div><form class="remote-replacement-form" data-remote-replacement="AC"><label class="control-field">Ganti model<select data-replacement-type>${remoteTypeOptions('AC', ac?.device_type_id)}</select></label><button class="button button-secondary" type="submit" ${state.deviceTypes.some((type) => type.category === 'AC') ? '' : 'disabled'}>Gunakan remote</button></form></div>
+        ${ac ? `<div class="remote-device"><div class="device-profile">${escapeHtml(ac.type_name)}<small>${escapeHtml(ac.brand_model || ac.label)} | ${escapeHtml(ac.label)}</small></div><button class="power-button ${acState.power ? 'is-on' : ''}" data-control="${ac.id}" data-action="POWER" data-value="${!acState.power}" type="button"><i class="power-light"></i>${acState.power ? 'MENYALA' : 'MATI'}</button></div>
+        <div class="temperature-control"><button class="round-control" data-control="${ac.id}" data-action="SET_TEMP" data-value="${Number(acState.temp) - 1}" type="button" aria-label="Turunkan suhu">-</button><div class="temperature-readout"><strong>${Number(acState.temp).toFixed(0)}</strong><small>&deg;C</small><span>SETPOINT</span></div><button class="round-control" data-control="${ac.id}" data-action="SET_TEMP" data-value="${Number(acState.temp) + 1}" type="button" aria-label="Naikkan suhu">+</button></div>
         <div class="control-grid"><label class="control-field">MODE<select data-control-select="${ac.id}" data-action="SET_MODE">${['COOL','DRY','FAN','AUTO','HEAT'].map((value) => `<option ${acState.mode === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label><label class="control-field">FAN SPEED<select data-control-select="${ac.id}" data-action="SET_FAN">${['AUTO','LOW','MED','HIGH'].map((value) => `<option ${acState.fan === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label></div>
         <div class="toggle-row"><span>Swing louver</span><input class="switch" type="checkbox" data-control-toggle="${ac.id}" data-action="SET_SWING" ${acState.swing ? 'checked' : ''} aria-label="Swing louver"></div><div class="toggle-row"><span>Eco mode</span><input class="switch" type="checkbox" data-control-toggle="${ac.id}" data-action="SET_ECO" ${acState.eco ? 'checked' : ''} aria-label="Eco mode"></div>
-        ` : '<div class="empty-state">Remote AC belum terpasang.</div>'}${addRemoteForm(room, 'AC')}</section>
-      <section class="remote-panel" aria-label="Kontrol remote proyektor"><div class="panel-top"><div><span class="panel-kicker">02 / PRESENTATION</span><h3>Remote Proyektor</h3></div><select class="remote-select" data-active-select="PROJECTOR" aria-label="Pilih remote proyektor">${remoteOptions(room, 'PROJECTOR', projector?.id)}</select></div>
-        ${projector ? `<div class="remote-device"><div class="device-profile">${escapeHtml(projector.type_name)}<small>${escapeHtml(projector.brand_model || projector.label)} · ${escapeHtml(projector.label)}</small></div><span class="panel-kicker">${escapeHtml(status.replaceAll('_', ' '))}</span></div>
-        <div class="projector-power-row"><button class="power-button ${projectorState.power ? 'is-on' : ''}" data-control="${projector.id}" data-action="POWER" data-value="${!projectorState.power}" type="button"><i class="power-light"></i>${projectorState.power ? 'MATIKAN' : 'NYALAKAN'}</button><button class="button button-quiet" data-control="${projector.id}" data-action="BLANK" data-value="${!projectorState.blank}" type="button">${projectorState.blank ? 'Pulihkan gambar' : 'Blank layar'}</button></div>
-        <div class="projector-controls"><label class="control-field">INPUT SOURCE<select data-control-select="${projector.id}" data-action="SET_INPUT">${['HDMI 1','HDMI 2','VGA','USB-C','WIRELESS'].map((value) => `<option ${projectorState.input === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label><label class="control-field">ASPECT RATIO<select data-control-select="${projector.id}" data-action="SET_ASPECT">${['16:9','4:3','AUTO'].map((value) => `<option ${projectorState.aspect === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
-          <div class="projector-volume"><label>VOLUME</label><span class="volume-value">${projectorState.muted ? 'MUTE' : projectorState.volume}</span><div class="volume-buttons"><button type="button" data-control="${projector.id}" data-action="SET_VOLUME" data-value="${Math.max(0, projectorState.volume - 1)}" aria-label="Turunkan volume">−</button><button type="button" data-control="${projector.id}" data-action="SET_VOLUME" data-value="${Math.min(100, projectorState.volume + 1)}" aria-label="Naikkan volume">＋</button></div><button type="button" class="button button-quiet" data-control="${projector.id}" data-action="MUTE" data-value="${!projectorState.muted}">${projectorState.muted ? 'Unmute' : 'Mute'}</button></div>
-          <label class="control-field">KEYSTONE<input type="number" min="-50" max="50" value="${projectorState.keystone}" data-control-input="${projector.id}" data-action="ADJUST_KEYSTONE"></label><label class="control-field">FOCUS<input type="number" min="-100" max="100" value="${projectorState.focus}" data-control-input="${projector.id}" data-action="ADJUST_FOCUS"></label></div>
-        <label class="check-line">Freeze image <input type="checkbox" data-control-toggle="${projector.id}" data-action="FREEZE" ${projectorState.frozen ? 'checked' : ''}></label>
-        ` : '<div class="empty-state">Remote proyektor belum terpasang.</div>'}${addRemoteForm(room, 'PROJECTOR')}</section>
+        ` : `<div class="empty-state">Pilih model dari katalog, lalu tekan “Gunakan remote”.</div>`}</section>
+      <section class="remote-panel" aria-label="Kontrol remote proyektor"><div class="panel-top"><div><span class="panel-kicker">02 / PRESENTATION</span><h3>Remote Proyektor</h3><span class="device-profile">${projector ? escapeHtml(projector.brand_model || projector.type_name) : 'Belum dipilih'}<small>${projector ? `${escapeHtml(projector.type_name)} · ${escapeHtml(projector.label)}` : 'Pilih model dari katalog'}</small></span></div><form class="remote-replacement-form" data-remote-replacement="PROJECTOR"><label class="control-field">Ganti model<select data-replacement-type>${remoteTypeOptions('PROJECTOR', projector?.device_type_id)}</select></label><button class="button button-secondary" type="submit" ${state.deviceTypes.some((type) => type.category === 'PROJECTOR') ? '' : 'disabled'}>Gunakan remote</button></form></div>
+        ${projector ? `<div class="remote-device"><div class="device-profile">${escapeHtml(projector.type_name)}<small>${escapeHtml(projector.brand_model || projector.label)} | ${escapeHtml(projector.label)}</small></div><span class="panel-kicker">Status tersimpan: ${projectorState.power ? 'ON' : 'OFF'}</span></div>
+        <div class="projector-power-row"><button class="power-button ${projectorState.power ? 'is-on' : ''}" data-control="${projector.id}" data-action="POWER" data-value="true" type="button" ${projectorState.power ? 'disabled' : ''}><i class="power-light"></i>Nyalakan</button><button class="button button-quiet" data-control="${projector.id}" data-action="POWER" data-value="false" type="button" ${!projectorState.power ? 'disabled' : ''}>Matikan</button></div><p class="muted">Perubahan hanya tersimpan di aplikasi; kondisi fisik proyektor belum dapat dikonfirmasi.</p>
+        ` : `<div class="empty-state">Pilih model dari katalog, lalu tekan “Gunakan remote”.</div>`}</section>
       </div>
-      <div class="detail-lower"><section class="detail-info-block"><h3>Aktivitas terakhir</h3><div class="history-list">${history}</div></section><section class="detail-info-block"><h3>Riwayat suhu ruang · °C</h3><div class="telemetry-spark">${bars || '<span class="muted">Belum ada telemetri</span>'}</div><div class="spark-labels"><span>${escapeHtml(telemetry.length ? formatDate(telemetry[0].recorded_at) : '—')}</span><span>${escapeHtml(telemetry.length ? formatDate(telemetry.at(-1).recorded_at) : '—')}</span></div></section></div>
+      <div class="detail-lower"><section class="detail-info-block"><h3>Aktivitas terakhir</h3><div class="history-list">${history}</div></section><section class="detail-info-block"><h3>Riwayat suhu ruang</h3><div class="telemetry-spark">${bars || '<span class="muted">Belum ada telemetri</span>'}</div><div class="spark-labels"><span>${escapeHtml(telemetry.length ? formatDate(telemetry[0].recorded_at) : '-')}</span><span>${escapeHtml(telemetry.length ? formatDate(telemetry.at(-1).recorded_at) : '-')}</span></div></section></div>
     </div>`;
 }
-
 async function sendControl(remoteId, action, value) {
   try {
     await api(`/api/remotes/${remoteId}/control`, { method: 'PATCH', body: JSON.stringify({ action, value }) });
     await Promise.all([loadDashboard(), openRoom(state.selectedRoomId)]);
+    toast(action === 'POWER'
+      ? 'Status perintah tersimpan di aplikasi; kondisi fisik perangkat belum dapat dikonfirmasi.'
+      : 'Perubahan berhasil disimpan di aplikasi.');
   } catch (error) { toast(error.message, true); }
 }
 
-async function activateRemote(roomId, remoteId) {
+async function replaceRemote(roomId, deviceTypeId, category) {
+  if (!deviceTypeId) {
+    toast('Pilih tipe remote yang ingin digunakan.', true);
+    return;
+  }
   try {
-    await api(`/api/rooms/${roomId}/remotes/${remoteId}/activate`, { method: 'PATCH' });
+    const result = await api(`/api/rooms/${roomId}/remotes/replace`, {
+      method: 'PATCH',
+      body: JSON.stringify({ category, device_type_id: Number(deviceTypeId) })
+    });
     await openRoom(roomId);
     await loadDashboard();
-    toast('Remote aktif diperbarui.');
-  } catch (error) { toast(error.message, true); }
-}
-
-async function addRemote(form) {
-  const roomId = state.selectedRoomId;
-  const body = Object.fromEntries(new FormData(form));
-  try {
-    await api(`/api/rooms/${roomId}/remotes`, { method: 'POST', body: JSON.stringify(body) });
-    await Promise.all([openRoom(roomId), loadDashboard()]);
-    toast('Remote berhasil ditambahkan.');
+    toast(result.created
+      ? 'Remote baru dari katalog berhasil dipilih untuk ruangan ini.'
+      : 'Remote yang dipilih berhasil diaktifkan kembali.');
   } catch (error) { toast(error.message, true); }
 }
 
@@ -300,12 +289,8 @@ $('#room-list').addEventListener('keydown', (event) => {
 $('#room-detail-content').addEventListener('click', (event) => {
   const button = event.target.closest('[data-control]');
   if (button) sendControl(button.dataset.control, button.dataset.action, JSON.parse(button.dataset.value));
-  const form = event.target.closest('form[data-add-remote]');
-  if (form && event.target.matches('button[type=submit]')) { event.preventDefault(); addRemote(form); }
 });
 $('#room-detail-content').addEventListener('change', (event) => {
-  const select = event.target.closest('[data-active-select]');
-  if (select?.value) return activateRemote(state.selectedRoomId, select.value);
   const controlSelect = event.target.closest('[data-control-select]');
   if (controlSelect) return sendControl(controlSelect.dataset.controlSelect, controlSelect.dataset.action, controlSelect.value);
   const toggle = event.target.closest('[data-control-toggle]');
@@ -314,7 +299,14 @@ $('#room-detail-content').addEventListener('change', (event) => {
   if (input) sendControl(input.dataset.controlInput, input.dataset.action, Number(input.value));
 });
 $('#room-detail-content').addEventListener('submit', (event) => {
-  if (event.target.matches('form[data-add-remote]')) { event.preventDefault(); addRemote(event.target); }
+  const form = event.target.closest('[data-remote-replacement]');
+  if (!form) return;
+  event.preventDefault();
+  replaceRemote(
+    state.selectedRoomId,
+    form.querySelector('[data-replacement-type]').value,
+    form.dataset.remoteReplacement
+  );
 });
 $('#room-dialog').addEventListener('click', (event) => {
   if (event.target === $('#room-dialog') || event.target.closest('[data-close-dialog]')) {

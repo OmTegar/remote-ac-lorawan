@@ -4,8 +4,6 @@ const { createActivityPayload } = require('../utils/activity');
 
 const AC_MODES = ['COOL', 'DRY', 'FAN', 'AUTO', 'HEAT'];
 const FAN_SPEEDS = ['AUTO', 'LOW', 'MED', 'HIGH'];
-const INPUTS = ['HDMI 1', 'HDMI 2', 'VGA', 'USB-C', 'WIRELESS'];
-const ASPECTS = ['16:9', '4:3', 'AUTO'];
 
 function badRequest(message) {
   const error = new Error(message);
@@ -15,7 +13,7 @@ function badRequest(message) {
 
 function initialState(category, room = {}) {
   if (category === 'AC') return { power: false, temp: 22, mode: 'COOL', fan: 'AUTO', swing: false, eco: false, timer: null };
-  return { power: room.projector_status === 'ON', input: 'HDMI 1', volume: 15, muted: false, blank: false, frozen: false, aspect: '16:9', keystone: 0, focus: 0 };
+  return { power: room.projector_status === 'ON' };
 }
 
 async function addRemote(roomId, deviceTypeId, label, userId) {
@@ -25,6 +23,7 @@ async function addRemote(roomId, deviceTypeId, label, userId) {
     const { rows: types } = await client.query('SELECT id, category FROM device_types WHERE id = $1', [deviceTypeId]);
     if (!types[0]) throw badRequest('Tipe perangkat tidak ditemukan.');
     const category = types[0].category;
+    await client.query('SELECT id FROM remotes WHERE room_id = $1 ORDER BY id FOR UPDATE', [roomId]);
     const { rows: rooms } = await client.query('SELECT id, ac_temp, projector_status FROM rooms WHERE id = $1 FOR UPDATE', [roomId]);
     if (!rooms[0]) throw badRequest('Ruangan tidak ditemukan.');
     await client.query('UPDATE remotes SET is_active = FALSE WHERE room_id = $1 AND remote_category = $2', [roomId, category]);
@@ -43,18 +42,156 @@ async function addRemote(roomId, deviceTypeId, label, userId) {
   }
 }
 
-async function activateRemote(roomId, remoteId) {
+async function activateRemote(roomId, remoteId, expectedCategory) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const { rows: remotes } = await client.query(
+      `SELECT rm.*, dt.category AS device_type_category
+       FROM remotes rm
+       JOIN device_types dt ON dt.id = rm.device_type_id
+       WHERE rm.room_id = $1
+       ORDER BY rm.id
+       FOR UPDATE OF rm`,
+      [roomId]
+    );
     const { rows: rooms } = await client.query('SELECT id FROM rooms WHERE id = $1 FOR UPDATE', [roomId]);
     if (!rooms[0]) throw badRequest('Ruangan tidak ditemukan.');
-    const { rows } = await client.query('SELECT * FROM remotes WHERE id = $1 AND room_id = $2 FOR UPDATE', [remoteId, roomId]);
-    if (!rows[0]) throw badRequest('Remote tidak ditemukan di ruangan ini.');
-    await client.query('UPDATE remotes SET is_active = FALSE WHERE room_id = $1 AND remote_category = $2', [roomId, rows[0].remote_category]);
-    const { rows: updated } = await client.query('UPDATE remotes SET is_active = TRUE WHERE id = $1 RETURNING *', [remoteId]);
+    const remote = remotes.find((item) => item.id === remoteId);
+    if (!remote) throw badRequest('Remote tidak ditemukan di ruangan ini.');
+    if (remote.remote_category !== expectedCategory || remote.device_type_category !== expectedCategory) {
+      throw badRequest('Kategori remote tidak sesuai dengan panel yang dipilih.');
+    }
+
+    const state = typeof remote.state === 'string' ? JSON.parse(remote.state) : remote.state;
+    let summary;
+    if (expectedCategory === 'AC') {
+      const temperature = Number(state?.temp);
+      if (!Number.isFinite(temperature) || temperature < 16 || temperature > 30) {
+        throw badRequest('State remote AC tidak valid dan tidak dapat diaktifkan.');
+      }
+      const { rows } = await client.query(
+        'UPDATE rooms SET ac_temp = $1 WHERE id = $2 RETURNING id, ac_temp, projector_status',
+        [temperature, roomId]
+      );
+      summary = rows[0];
+    } else {
+      if (typeof state?.power !== 'boolean') {
+        throw badRequest('State remote proyektor tidak valid dan tidak dapat diaktifkan.');
+      }
+      const { rows } = await client.query(
+        'UPDATE rooms SET projector_status = $1 WHERE id = $2 RETURNING id, ac_temp, projector_status',
+        [state.power ? 'ON' : 'OFF', roomId]
+      );
+      summary = rows[0];
+    }
+
+    await client.query(
+      'UPDATE remotes SET is_active = FALSE WHERE room_id = $1 AND remote_category = $2',
+      [roomId, expectedCategory]
+    );
+    const { rows: updated } = await client.query(
+      'UPDATE remotes SET is_active = TRUE WHERE id = $1 RETURNING *',
+      [remoteId]
+    );
     await client.query('COMMIT');
-    return updated[0];
+    return { remote: updated[0], roomSummary: summary };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function replaceRoomRemote(roomId, deviceTypeId, expectedCategory, userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM remotes WHERE room_id = $1 ORDER BY id FOR UPDATE', [roomId]);
+    const { rows: rooms } = await client.query(
+      'SELECT id, ac_temp, projector_status FROM rooms WHERE id = $1 FOR UPDATE',
+      [roomId]
+    );
+    if (!rooms[0]) throw badRequest('Ruangan tidak ditemukan.');
+    const { rows: types } = await client.query(
+      'SELECT id, category, type_name, brand_model FROM device_types WHERE id = $1',
+      [deviceTypeId]
+    );
+    const type = types[0];
+    if (!type || type.category !== expectedCategory) {
+      throw badRequest('Tipe remote tidak ditemukan atau kategorinya tidak sesuai.');
+    }
+
+    const { rows: existing } = await client.query(
+      `SELECT rm.*, dt.type_name, dt.brand_model
+       FROM remotes rm
+       JOIN device_types dt ON dt.id = rm.device_type_id
+       WHERE rm.room_id = $1 AND rm.device_type_id = $2 AND rm.remote_category = $3
+       ORDER BY rm.is_active DESC, rm.id
+       LIMIT 1`,
+      [roomId, deviceTypeId, expectedCategory]
+    );
+
+    let remote = existing[0];
+    let created = false;
+    if (!remote) {
+      const state = expectedCategory === 'AC'
+        ? {
+          ...initialState('AC'),
+          temp: Number(rooms[0].ac_temp) >= 16 && Number(rooms[0].ac_temp) <= 30
+            ? Number(rooms[0].ac_temp)
+            : 22
+        }
+        : initialState('PROJECTOR', rooms[0]);
+      const label = type.brand_model || type.type_name;
+      const { rows } = await client.query(
+        `INSERT INTO remotes (room_id, device_type_id, remote_category, label, is_active, state, created_by)
+         VALUES ($1, $2, $3, $4, FALSE, $5, $6)
+         RETURNING *`,
+        [roomId, deviceTypeId, expectedCategory, label, JSON.stringify(state), userId]
+      );
+      remote = { ...rows[0], type_name: type.type_name, brand_model: type.brand_model };
+      created = true;
+    }
+
+    const state = typeof remote.state === 'string' ? JSON.parse(remote.state) : remote.state;
+    let roomSummary;
+    if (expectedCategory === 'AC') {
+      const temperature = Number(state?.temp);
+      if (!Number.isFinite(temperature) || temperature < 16 || temperature > 30) {
+        throw badRequest('State remote AC tidak valid dan tidak dapat diaktifkan.');
+      }
+      const { rows } = await client.query(
+        'UPDATE rooms SET ac_temp = $1 WHERE id = $2 RETURNING id, ac_temp, projector_status',
+        [temperature, roomId]
+      );
+      roomSummary = rows[0];
+    } else {
+      if (typeof state?.power !== 'boolean') {
+        throw badRequest('State remote proyektor tidak valid dan tidak dapat diaktifkan.');
+      }
+      const { rows } = await client.query(
+        'UPDATE rooms SET projector_status = $1 WHERE id = $2 RETURNING id, ac_temp, projector_status',
+        [state.power ? 'ON' : 'OFF', roomId]
+      );
+      roomSummary = rows[0];
+    }
+
+    await client.query(
+      'UPDATE remotes SET is_active = FALSE WHERE room_id = $1 AND remote_category = $2 AND is_active = TRUE',
+      [roomId, expectedCategory]
+    );
+    const { rows: activated } = await client.query(
+      'UPDATE remotes SET is_active = TRUE WHERE id = $1 RETURNING *',
+      [remote.id]
+    );
+    await client.query('COMMIT');
+    return {
+      remote: { ...activated[0], type_name: remote.type_name, brand_model: remote.brand_model },
+      roomSummary,
+      created
+    };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -65,10 +202,12 @@ async function activateRemote(roomId, remoteId) {
 
 function applyControl(category, current, action, value) {
   const state = { ...current };
+  if (category !== 'AC' && category !== 'PROJECTOR') {
+    throw badRequest('Kategori remote tidak didukung.');
+  }
   if (action === 'POWER') {
     if (typeof value !== 'boolean') throw badRequest('POWER membutuhkan nilai boolean.');
     state.power = value;
-    if (category === 'PROJECTOR' && value) state.blank = false;
   } else if (category === 'AC') {
     if (action === 'SET_TEMP') {
       if (!Number.isFinite(Number(value)) || Number(value) < 16 || Number(value) > 30) throw badRequest('Setpoint AC harus berada di antara 16°C dan 30°C.');
@@ -86,28 +225,7 @@ function applyControl(category, current, action, value) {
       if (value !== null && (!Number.isInteger(value) || value < 0 || value > 1440)) throw badRequest('Timer harus 0-1440 menit atau null.');
       state.timer = value;
     } else throw badRequest('Aksi tersebut tidak berlaku untuk remote AC.');
-  } else {
-    if (action === 'SET_INPUT') {
-      if (!INPUTS.includes(value)) throw badRequest('Sumber input tidak didukung.');
-      state.input = value;
-    } else if (action === 'SET_VOLUME') {
-      if (!Number.isInteger(value) || value < 0 || value > 100) throw badRequest('Volume harus 0-100.');
-      state.volume = value;
-    } else if (action === 'MUTE' || action === 'BLANK') {
-      if (typeof value !== 'boolean') throw badRequest('Nilai aksi harus boolean.');
-      state[action === 'MUTE' ? 'muted' : 'blank'] = value;
-    } else if (action === 'FREEZE') {
-      if (typeof value !== 'boolean') throw badRequest('Nilai aksi harus boolean.');
-      state.frozen = value;
-    } else if (action === 'SET_ASPECT') {
-      if (!ASPECTS.includes(value)) throw badRequest('Aspect ratio tidak didukung.');
-      state.aspect = value;
-    } else if (action === 'ADJUST_KEYSTONE' || action === 'ADJUST_FOCUS') {
-      const limit = action === 'ADJUST_KEYSTONE' ? 50 : 100;
-      if (!Number.isInteger(value) || value < -limit || value > limit) throw badRequest(`Nilai harus berada di antara -${limit} dan ${limit}.`);
-      state[action === 'ADJUST_KEYSTONE' ? 'keystone' : 'focus'] = value;
-    } else throw badRequest('Aksi tersebut tidak berlaku untuk remote proyektor.');
-  }
+  } else throw badRequest('Remote proyektor hanya mendukung aksi ON dan OFF.');
   return state;
 }
 
@@ -157,4 +275,4 @@ async function controlRemote(remoteId, userId, action, value) {
   }
 }
 
-module.exports = { addRemote, activateRemote, controlRemote, applyControl };
+module.exports = { addRemote, activateRemote, replaceRoomRemote, controlRemote, applyControl };
